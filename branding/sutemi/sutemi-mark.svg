@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="Sutemi">
+  <rect x="6" y="6" width="52" height="52" rx="14" stroke="#ECEDF2" stroke-width="2.5" stroke-opacity="0.92"/>
+  <path d="M18 22H46" stroke="#ECEDF2" stroke-width="2.75" stroke-linecap="round"/>
+  <path d="M22 22C22 30 42 30 42 38C42 43 37 46 28 46H19" stroke="#ECEDF2" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="44" cy="46" r="2.25" fill="#9AA6BD"/>
+</svg>

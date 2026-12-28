@@ -1,0 +1,34 @@
+! SUTEMI — Custom uBlock Origin Filter Rules (Stage 2 / v0.2)
+! Import or paste into: uBlock Origin Dashboard → My filters (Мои фильтры)
+! Keep only the sections you want. All rules are plain cosmetic/static uBO filters.
+
+! === [anti-ai] Anti-AI suggestions & summary overlays ===
+! Note: community selectors evolve; update as sites change markup.
+github.com##.js-copilot-task-oriented-assist
+reddit.com##shreddit-async-loader[bundlename*="answer"]
+
+! === [yt-shorts] YouTube Shorts blocker ===
+youtube.com##ytd-rich-section-renderer:has(a[href^="/shorts/"])
+youtube.com##ytd-reel-shelf-renderer
+youtube.com##ytd-guide-entry-renderer:has(a[title="Shorts"])
+youtube.com##ytd-mini-guide-entry-renderer:has(a[title="Shorts"])
+youtube.com##ytd-video-renderer:has(a[href^="/shorts/"])
+youtube.com##ytd-grid-video-renderer:has(a[href^="/shorts/"])
+
+! === [yt-autodub] YouTube autodubbed videos blocker ===
+! Experimental heuristic matching YouTube's auto-dubbed badge text (EN/RU)
+youtube.com##ytd-video-renderer:has(.badge-style-type-simple:has-text(/auto-dubbed|автодублирован/i))
+youtube.com##ytd-rich-item-renderer:has(.badge-style-type-simple:has-text(/auto-dubbed|автодублирован/i))
+
+! === [yt-end-elements] YouTube End elements ===
+youtube.com##.ytp-ce-element
+youtube.com##.ytp-endscreen-content
+
+! === [yt-members-only] YouTube Members-only ===
+youtube.com##ytd-rich-item-renderer:has(.badge-style-type-members-only)
+youtube.com##ytd-video-renderer:has(.badge-style-type-members-only)
+youtube.com##ytd-grid-video-renderer:has(.badge-style-type-members-only)
+
+! === [yt-playables] YouTube Playables ===
+youtube.com##ytd-rich-section-renderer:has(a[href^="/playables"])
+youtube.com##ytd-guide-entry-renderer:has(a[href^="/playables"])

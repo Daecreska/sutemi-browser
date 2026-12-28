@@ -1,0 +1,148 @@
+/* SUTEMI — Shared Dark Monochrome / Anime Night Design Tokens
+ * Zero external CDN or Google Fonts requests.
+ * Optional offline WOFF2 fonts (Manrope, Noto Sans — SIL OFL 1.1) are
+ * fetched by scripts/fetch-fonts.{sh,ps1}, which generates fonts.css.
+ * When absent, crisp native system fonts are used with zero 404 errors.
+ */
+
+:root,
+[data-theme="dark"] {
+  /* Core surfaces — Dark (Default) */
+  --sutemi-bg-deep: #07080b;
+  --sutemi-bg: #0b0d11;
+  --sutemi-sidebar-bg: #080a0e;
+  --sutemi-surface: #11141c;
+  --sutemi-surface-elevated: #171b24;
+  --sutemi-surface-hover: #1f2531;
+  --sutemi-surface-active: #272e3d;
+  --sutemi-bg-rgb: 11, 13, 17;
+
+  /* Borders */
+  --sutemi-border-subtle: rgba(255, 255, 255, 0.06);
+  --sutemi-border: rgba(255, 255, 255, 0.1);
+  --sutemi-border-strong: rgba(255, 255, 255, 0.18);
+
+  /* Typography & Ink */
+  --sutemi-text-primary: #f1f3f7;
+  --sutemi-text-secondary: #a1a9b8;
+  --sutemi-text-muted: #70798a;
+  --sutemi-ink-inverse: #090b0f;
+
+  /* Restrained accent (cold slate-indigo, no neon/pink) */
+  --sutemi-accent: #9aa7c2;
+  --sutemi-accent-soft: rgba(154, 167, 194, 0.16);
+  --sutemi-star-color: #edf1fa;
+  --sutemi-cta-bg: #eceff5;
+  --sutemi-cta-hover: #ffffff;
+  --sutemi-warn-text: #e2c8a2;
+  --sutemi-warn-bg: rgba(196, 149, 78, 0.1);
+  --sutemi-warn-border: rgba(226, 200, 162, 0.18);
+  --sutemi-danger-bg: rgba(180, 72, 72, 0.16);
+  --sutemi-danger-border: rgba(229, 120, 120, 0.28);
+  --sutemi-danger-text: #f0b5b5;
+  --sutemi-scrim-color: rgba(5, 7, 10, 0.72);
+  --sutemi-mascot-filter: none;
+
+  /* Geometry */
+  --sutemi-radius-sm: 8px;
+  --sutemi-radius-md: 11px;
+  --sutemi-radius-lg: 16px;
+  --sutemi-radius-pill: 9999px;
+
+  /* Elevation */
+  --sutemi-shadow-panel: 0 20px 50px rgba(0, 0, 0, 0.55);
+  --sutemi-shadow-soft: 0 8px 24px rgba(0, 0, 0, 0.35);
+
+  /* Fonts */
+  --sutemi-font-display: "Sutemi Manrope", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --sutemi-font-ui: "Sutemi Noto Sans", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --sutemi-font-mono: ui-monospace, "Cascadia Mono", "Consolas", monospace;
+
+  /* Transitions */
+  --sutemi-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --sutemi-dur-fast: 150ms;
+  --sutemi-dur-med: 240ms;
+}
+
+[data-theme="anime-night"] {
+  --sutemi-bg-deep: #090c14;
+  --sutemi-bg: #0d111b;
+  --sutemi-sidebar-bg: #0a0d15;
+  --sutemi-surface: #141926;
+  --sutemi-surface-elevated: #1b2233;
+  --sutemi-surface-hover: #242d42;
+  --sutemi-surface-active: #2e3952;
+  --sutemi-bg-rgb: 13, 17, 27;
+  --sutemi-border-subtle: rgba(186, 206, 245, 0.08);
+  --sutemi-border: rgba(186, 206, 245, 0.14);
+  --sutemi-border-strong: rgba(186, 206, 245, 0.24);
+  --sutemi-text-primary: #eef2fc;
+  --sutemi-text-secondary: #a8b5d1;
+  --sutemi-text-muted: #7685a3;
+  --sutemi-ink-inverse: #0a0d16;
+  --sutemi-accent: #8fb4e8;
+  --sutemi-accent-soft: rgba(143, 180, 232, 0.18);
+  --sutemi-star-color: #dce9ff;
+  --sutemi-cta-bg: #dce6fa;
+  --sutemi-cta-hover: #f3f7ff;
+  --sutemi-scrim-color: rgba(7, 10, 18, 0.76);
+  --sutemi-mascot-filter: brightness(0.96) contrast(1.06) saturate(0.85);
+}
+
+[data-theme="monochrome"] {
+  --sutemi-bg-deep: #050505;
+  --sutemi-bg: #0a0a0a;
+  --sutemi-sidebar-bg: #060606;
+  --sutemi-surface: #121212;
+  --sutemi-surface-elevated: #1a1a1a;
+  --sutemi-surface-hover: #242424;
+  --sutemi-surface-active: #2f2f2f;
+  --sutemi-bg-rgb: 10, 10, 10;
+  --sutemi-border-subtle: rgba(255, 255, 255, 0.07);
+  --sutemi-border: rgba(255, 255, 255, 0.12);
+  --sutemi-border-strong: rgba(255, 255, 255, 0.22);
+  --sutemi-text-primary: #f5f5f5;
+  --sutemi-text-secondary: #b0b0b0;
+  --sutemi-text-muted: #7a7a7a;
+  --sutemi-ink-inverse: #050505;
+  --sutemi-accent: #d4d4d4;
+  --sutemi-accent-soft: rgba(255, 255, 255, 0.12);
+  --sutemi-star-color: #f0f0f0;
+  --sutemi-cta-bg: #f0f0f0;
+  --sutemi-cta-hover: #ffffff;
+  --sutemi-scrim-color: rgba(0, 0, 0, 0.78);
+  --sutemi-mascot-filter: grayscale(1) contrast(1.1);
+}
+
+[data-theme="light"] {
+  --sutemi-bg-deep: #f4f5f7;
+  --sutemi-bg: #f8f9fb;
+  --sutemi-sidebar-bg: #eef0f4;
+  --sutemi-surface: #ffffff;
+  --sutemi-surface-elevated: #f2f4f8;
+  --sutemi-surface-hover: #e7ebf2;
+  --sutemi-surface-active: #dce2ec;
+  --sutemi-bg-rgb: 248, 249, 251;
+  --sutemi-border-subtle: rgba(16, 22, 34, 0.07);
+  --sutemi-border: rgba(16, 22, 34, 0.12);
+  --sutemi-border-strong: rgba(16, 22, 34, 0.22);
+  --sutemi-text-primary: #121620;
+  --sutemi-text-secondary: #4a5468;
+  --sutemi-text-muted: #6e788d;
+  --sutemi-ink-inverse: #f8f9fb;
+  --sutemi-accent: #3d4d6b;
+  --sutemi-accent-soft: rgba(61, 77, 107, 0.1);
+  --sutemi-star-color: #4a5a78;
+  --sutemi-cta-bg: #181d29;
+  --sutemi-cta-hover: #0a0d14;
+  --sutemi-warn-text: #7c4d0e;
+  --sutemi-warn-bg: rgba(196, 149, 78, 0.14);
+  --sutemi-warn-border: rgba(163, 114, 42, 0.28);
+  --sutemi-danger-bg: rgba(190, 56, 56, 0.09);
+  --sutemi-danger-border: rgba(190, 56, 56, 0.26);
+  --sutemi-danger-text: #9d2323;
+  --sutemi-scrim-color: rgba(244, 245, 247, 0.72);
+  --sutemi-shadow-panel: 0 20px 50px rgba(15, 23, 42, 0.14);
+  --sutemi-shadow-soft: 0 8px 24px rgba(15, 23, 42, 0.07);
+  --sutemi-mascot-filter: invert(0.92) hue-rotate(180deg) contrast(0.95);
+}

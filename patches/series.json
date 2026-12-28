@@ -1,0 +1,70 @@
+{
+  "firefoxVersion": "162.0.2",
+  "status": "stage-2-bootstrap",
+  "patches": [
+    {
+      "id": "0001-branding-sutemi",
+      "stage": "v0.1",
+      "state": "overlay-ready",
+      "target": "browser/branding/sutemi/",
+      "description": "Копирование branding/sutemi (configure.sh, brand.ftl, sutemi-mark.svg, NOTICE.md) в дерево Firefox"
+    },
+    {
+      "id": "0002-disable-telemetry-defaults",
+      "stage": "v0.1",
+      "state": "config-ready",
+      "target": "browser/app/profile/sutemi-defaults.js",
+      "description": "Отключение телеметрии Mozilla, Normandy, Studies, Pocket и AI Kill Switch по умолчанию"
+    },
+    {
+      "id": "0003-distribution-policies",
+      "stage": "v0.1",
+      "state": "config-ready",
+      "target": "distribution/policies.json",
+      "description": "Политики безопасности и автоустановка uBlock Origin (normal_installed, navbar, private_browsing: true)"
+    },
+    {
+      "id": "0004-chrome-dark-monochrome",
+      "stage": "v0.1",
+      "state": "css-ready",
+      "target": "browser/themes/shared/ + chrome/userChrome.css",
+      "description": "Единая тёмная монохромная тема Sutemi"
+    },
+    {
+      "id": "0005-sutemi-newtab-entry",
+      "stage": "v0.1",
+      "state": "ui-ready",
+      "target": "browser/components/newtab/",
+      "description": "Подключение browser/newtab/ как встроенной стартовой страницы Firefox"
+    },
+    {
+      "id": "0006-sleeping-tabs-timer",
+      "stage": "v0.2",
+      "state": "spec-ready",
+      "target": "browser/base/content/tabbrowser/",
+      "description": "Таймер простоя + белый список + защитные флаги (формы, загрузки, медиа, WebRTC, pinned) поверх Tab Unloading"
+    },
+    {
+      "id": "0007-win11-recall-block",
+      "stage": "v0.2",
+      "state": "spec-ready",
+      "target": "widget/windows/nsWindow.cpp",
+      "spec": "patches/specs/win11-recall-block.md",
+      "description": "Win32 SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE): off / private / always"
+    },
+    {
+      "id": "0008-history-age-retention",
+      "stage": "v0.2",
+      "state": "planned",
+      "target": "browser/modules/ (privileged .sys.mjs)",
+      "description": "Очистка истории ровно по возрасту (30 / 90 / 180 дней) поверх places.history.expiration.max_pages"
+    },
+    {
+      "id": "0009-amp-redirect-lite",
+      "stage": "v0.2",
+      "state": "planned",
+      "target": "browser/modules/ (lightweight WebRequest/listener)",
+      "description": "Лёгкий встроенный редирект с AMP-страниц на канонические URL без сторонних расширений"
+    }
+  ]
+}

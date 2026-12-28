@@ -1,0 +1,324 @@
+/**
+ * SUTEMI repository verification script (Stage 1 + Stage 2).
+ * Checks JSON schemas, Firefox 162.0.2 privacy prefs (GPC, NO dead DNT,
+ * AI Kill Switch, query_stripping, WebRTC, Push, AMD iGPU tuning),
+ * uBlock Origin presets, zero external CDNs, and zero watermarked/copied assets.
+ * Run: `node scripts/verify-repo.mjs`
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+
+const errors = [];
+
+function readJson(relPath) {
+  const full = path.resolve(relPath);
+  if (!fs.existsSync(full)) {
+    errors.push(`Missing required file: ${relPath}`);
+    return null;
+  }
+  try {
+    return JSON.parse(fs.readFileSync(full, 'utf8'));
+  } catch (err) {
+    errors.push(`Invalid JSON in ${relPath}: ${err.message}`);
+    return null;
+  }
+}
+
+// 1. Validate surfer.json
+const surfer = readJson('surfer.json');
+if (surfer) {
+  if (surfer.name !== 'SUTEMI') errors.push('surfer.json: expected name "SUTEMI"');
+  if (surfer.binaryName !== 'sutemi') errors.push('surfer.json: expected binaryName "sutemi"');
+  if (surfer.version?.product !== 'firefox') errors.push('surfer.json: expected product "firefox"');
+  if (!surfer.version?.version) errors.push('surfer.json: missing version.version');
+  if (surfer.version?.candidate !== surfer.version?.version) {
+    errors.push(`surfer.json: version.candidate ("${surfer.version?.candidate}") must match version.version ("${surfer.version?.version}")`);
+  }
+  if (surfer.license?.licenseType !== 'MPL-2.0') {
+    errors.push('surfer.json: expected licenseType "MPL-2.0"');
+  }
+}
+
+// 2. Validate policies.json
+const policyDoc = readJson('configs/policies/policies.json');
+if (policyDoc) {
+  const p = policyDoc.policies;
+  if (!p) {
+    errors.push('policies.json: missing top-level "policies" object');
+  } else {
+    if (p.DisableTelemetry !== true) errors.push('policies.json: DisableTelemetry must be true');
+    if (p.DisableFirefoxStudies !== true) errors.push('policies.json: DisableFirefoxStudies must be true');
+    if (p.DisablePocket !== true) errors.push('policies.json: DisablePocket must be true');
+    const ubo = p.ExtensionSettings?.['uBlock0@raymondhill.net'];
+    if (!ubo) {
+      errors.push('policies.json: missing uBlock0@raymondhill.net entry');
+    } else {
+      if (ubo.installation_mode !== 'normal_installed') {
+        errors.push(`policies.json: expected uBlock installation_mode "normal_installed", got "${ubo.installation_mode}"`);
+      }
+      if (ubo.default_area !== 'navbar') {
+        errors.push(`policies.json: expected uBlock default_area "navbar", got "${ubo.default_area}"`);
+      }
+      if (ubo.private_browsing !== true) {
+        errors.push('policies.json: expected uBlock private_browsing to be true');
+      }
+      if (!ubo.install_url?.startsWith('https://addons.mozilla.org/')) {
+        errors.push('policies.json: uBlock install_url must point to https://addons.mozilla.org/');
+      }
+    }
+
+    const aiControls = p.AIControls;
+    const requiredAiPolicyKeys = [
+      'Default',
+      'SidebarChatbot',
+      'LinkPreviewKeyPoints',
+      'SmartTabGroups',
+      'Translations',
+      'PDFAltText',
+      'SmartWindow',
+      'SpeechRecognition',
+      'CustomWidgets',
+    ];
+    if (!aiControls || typeof aiControls !== 'object') {
+      errors.push('policies.json: missing AIControls policy block');
+    } else {
+      for (const key of requiredAiPolicyKeys) {
+        const entry = aiControls[key];
+        if (!entry) {
+          errors.push(`policies.json: AIControls missing key "${key}"`);
+        } else {
+          if (entry.Value !== 'available') {
+            errors.push(`policies.json: AIControls.${key}.Value must be "available" (default "blocked" lives in sutemi-defaults.js so restart never overwrites user choice), got "${entry.Value}"`);
+          }
+          if (entry.Locked !== false) {
+            errors.push(`policies.json: AIControls.${key}.Locked must be false (user-toggleable)`);
+          }
+        }
+      }
+    }
+  }
+}
+
+// 3. Validate patches/series.json, uBlock presets & Container presets
+const series = readJson('patches/series.json');
+if (series && (!Array.isArray(series.patches) || series.patches.length === 0)) {
+  errors.push('patches/series.json: patches array must be non-empty');
+}
+
+const uboPresets = readJson('configs/ublock/sutemi-presets.json');
+if (uboPresets) {
+  const ids = new Set((uboPresets.presets ?? []).map((p) => p.id));
+  for (const requiredId of ['cookie-banners', 'fanboy-annoyances', 'anti-ai-suggestions', 'yt-shorts', 'yt-autodub', 'yt-end-elements', 'yt-members-only', 'yt-playables']) {
+    if (!ids.has(requiredId)) errors.push(`sutemi-presets.json: missing filter preset "${requiredId}"`);
+  }
+}
+
+const containers = readJson('configs/containers/presets.json');
+if (containers && (!Array.isArray(containers.containers) || containers.containers.length < 5)) {
+  errors.push('configs/containers/presets.json: expected at least 5 container presets');
+}
+
+// 4. Verify Firefox 162.0.2 prefs in both sutemi-defaults.js and user.js
+const prefFiles = [
+  { path: 'configs/prefs/sutemi-defaults.js', fn: 'pref' },
+  { path: 'configs/prefs/user.js', fn: 'user_pref' },
+];
+const requiredPrefs = [
+  ['toolkit.legacyUserProfileCustomizations.stylesheets', 'true'],
+  ['privacy.globalprivacycontrol.enabled', 'true'],
+  ['privacy.query_stripping.enabled', 'true'],
+  ['privacy.bounceTrackingProtection.mode', '1'],
+  ['browser.ai.control.default', '"blocked"'],
+  ['browser.ai.control.sidebarChatbot', '"blocked"'],
+  ['browser.ai.control.linkPreviewKeyPoints', '"blocked"'],
+  ['browser.ai.control.smartTabGroups', '"blocked"'],
+  ['browser.ai.control.translations', '"blocked"'],
+  ['browser.ai.control.pdfjsAltText', '"blocked"'],
+  ['browser.ai.control.smartWindow', '"blocked"'],
+  ['browser.ai.control.generatedWidgets', '"blocked"'],
+  ['browser.ml.enable', 'false'],
+  ['extensions.ml.enabled', 'false'],
+  ['browser.ml.chat.enabled', 'false'],
+  ['media.peerconnection.ice.default_address_only', 'true'],
+  ['dom.push.enabled', 'false'],
+  ['privacy.userContext.enabled', 'true'],
+  ['media.hardware-video-decoding.enabled', 'true'],
+];
+
+for (const { path: relPath, fn } of prefFiles) {
+  const content = fs.readFileSync(path.resolve(relPath), 'utf8');
+  // Strip comments before checking for banned dead prefs
+  const activeLines = content
+    .split('\n')
+    .filter((line) => !line.trim().startsWith('//') && !line.trim().startsWith('/*') && !line.trim().startsWith('*'))
+    .join('\n');
+
+  if (activeLines.includes('privacy.donottrackheader.enabled')) {
+    errors.push(`${relPath}: dead Do Not Track pref (removed in Firefox 135) must not be set`);
+  }
+  if (/lockPref\("browser\.ai\.control\./.test(activeLines)) {
+    errors.push(`${relPath}: browser.ai.control.* must NOT use lockPref (must stay user-toggleable)`);
+  }
+
+  for (const [key, val] of requiredPrefs) {
+    const escapedKey = key.replace(/\./g, '\\.');
+    const rx = new RegExp(`${fn}\\("${escapedKey}",\\s*${val}\\);`);
+    if (!rx.test(activeLines)) {
+      errors.push(`${relPath}: expected ${fn}("${key}", ${val});`);
+    }
+  }
+}
+
+// 5. Scan browser/, branding/, configs/ for forbidden brand leaks, watermarks, or external CDNs
+const forbiddenPatterns = [
+  { regex: /\barkion\b/i, reason: 'copied reference brand name detected' },
+  { regex: /deadswqx/i, reason: 'watermarked reference handle detected' },
+  { regex: /fonts\.googleapis\.com|fonts\.gstatic\.com/i, reason: 'external Google Fonts CDN forbidden' },
+  { regex: /cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com/i, reason: 'external runtime CDN forbidden' },
+];
+
+function walkFiles(dir) {
+  if (!fs.existsSync(dir)) return [];
+  const results = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...walkFiles(full));
+    } else if (/\.(css|html|mjs|js|svg|ftl|json|sh|ps1|txt)$/i.test(entry.name)) {
+      results.push(full);
+    }
+  }
+  return results;
+}
+
+for (const folder of ['browser', 'branding', 'configs', 'installer']) {
+  for (const file of walkFiles(folder)) {
+    const content = fs.readFileSync(file, 'utf8');
+    for (const rule of forbiddenPatterns) {
+      if (rule.regex.test(content)) {
+        errors.push(`${path.relative(process.cwd(), file)}: ${rule.reason}`);
+      }
+    }
+  }
+}
+
+// Validate updates config & honest update status
+const updateConfig = readJson('configs/updates/update-config.json');
+if (updateConfig) {
+  if (updateConfig.signatureRequired !== true) {
+    errors.push('configs/updates/update-config.json: signatureRequired must be true');
+  }
+  if (updateConfig.allowUnsignedInstall !== false) {
+    errors.push('configs/updates/update-config.json: allowUnsignedInstall must be false');
+  }
+}
+for (const file of ['browser/updates/index.html', 'browser/updates/app.mjs', 'browser/updates/model.mjs']) {
+  const full = path.resolve(file);
+  if (fs.existsSync(full)) {
+    const text = fs.readFileSync(full, 'utf8');
+    if (/у вас последняя версия/i.test(text)) {
+      errors.push(`${file}: hardcoded fake "У вас последняя версия" message is forbidden`);
+    }
+  }
+}
+
+// Ensure installer Rust runtime avoids nested _backup anti-pattern and runtime unwrap/expect
+for (const rsFile of ['installer/src-tauri/src/install_ops.rs', 'installer/src-tauri/src/main.rs']) {
+  const full = path.resolve(rsFile);
+  if (!fs.existsSync(full)) {
+    errors.push(`Missing installer Rust source: ${rsFile}`);
+    continue;
+  }
+  const rsContent = fs.readFileSync(full, 'utf8');
+  if (/_backup/i.test(rsContent)) {
+    errors.push(`${rsFile}: nested _backup folder anti-pattern is forbidden (use atomic .staging swap)`);
+  }
+  const runtimePart = rsContent
+    .split('#[cfg(test)]')[0]
+    .split('\n')
+    .filter((line) => !line.trim().startsWith('//'))
+    .join('\n');
+  if (/\.(unwrap|expect)\(/.test(runtimePart)) {
+    errors.push(`${rsFile}: avoid .unwrap()/.expect() on critical installer runtime paths`);
+  }
+}
+
+// Ensure no watermarked jpg/png reference files were copied into browser/ or branding/
+for (const folder of ['browser', 'branding']) {
+  if (!fs.existsSync(folder)) continue;
+  const checkImages = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) checkImages(full);
+      else if (/\.(jpe?g|png|webp)$/i.test(entry.name)) {
+        errors.push(`${path.relative(process.cwd(), full)}: unexpected raster image committed (use original SVG placeholders + local user upload)`);
+      }
+    }
+  };
+  checkImages(folder);
+}
+
+// 6. Required Stage 1 + Stage 2 files exist
+const requiredFiles = [
+  'configs/common/mozconfig',
+  'configs/windows/mozconfig',
+  'configs/ublock/sutemi-custom-filters.txt',
+  'configs/containers/presets.json',
+  'branding/sutemi/configure.sh',
+  'branding/sutemi/brand.ftl',
+  'branding/sutemi/sutemi-mark.svg',
+  'branding/sutemi/NOTICE.md',
+  'browser/chrome/tokens.css',
+  'browser/chrome/userChrome.css',
+  'browser/chrome/userContent.css',
+  'browser/shared/state.mjs',
+  'browser/shared/state.test.mjs',
+  'browser/newtab/index.html',
+  'browser/newtab/core.mjs',
+  'browser/newtab/app.mjs',
+  'browser/settings/index.html',
+  'browser/settings/styles.css',
+  'browser/settings/model.mjs',
+  'browser/settings/art-editor.mjs',
+  'browser/settings/app.mjs',
+  'browser/settings/assets/banner-eye-slice-placeholder.svg',
+  'browser/updates/index.html',
+  'browser/updates/styles.css',
+  'browser/updates/model.mjs',
+  'browser/updates/model.test.mjs',
+  'browser/updates/app.mjs',
+  'configs/updates/update-config.json',
+  'configs/updates/update.xml.template',
+  'installer/src-tauri/Cargo.toml',
+  'installer/src-tauri/tauri.conf.json',
+  'installer/src-tauri/build.rs',
+  'installer/src-tauri/src/install_ops.rs',
+  'installer/src-tauri/src/main.rs',
+  'installer/ui/index.html',
+  'installer/ui/styles.css',
+  'installer/ui/app.mjs',
+  'installer/ui/assets/mascot-placeholder.svg',
+  'patches/specs/win11-recall-block.md',
+  'docs/STAGE2_SPEC.md',
+  'docs/STAGE3_SPEC.md',
+  'docs/UPDATES_AND_SIGNING.md',
+  'docs/HANDOFF.md',
+  '.github/workflows/ci-verify.yml',
+  '.github/workflows/build-windows.yml',
+  '.github/workflows/build-installer.yml',
+];
+for (const f of requiredFiles) {
+  if (!fs.existsSync(path.resolve(f))) {
+    errors.push(`Missing required file: ${f}`);
+  }
+}
+
+if (errors.length > 0) {
+  console.error('SUTEMI verification FAILED:');
+  for (const err of errors) {
+    console.error(`  - ${err}`);
+  }
+  process.exit(1);
+}
+
+console.log('SUTEMI Stage 4 repository verification passed (0 errors).');

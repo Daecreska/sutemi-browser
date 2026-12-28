@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Настройки — SUTEMI</title>
+    <link rel="stylesheet" href="../chrome/tokens.css" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="st-app">
+      <aside class="st-sidebar" aria-label="Разделы настроек">
+        <div class="st-brand">
+          <svg class="st-brand-mark" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <rect x="6" y="6" width="52" height="52" rx="14" stroke="currentColor" stroke-width="2.5" stroke-opacity="0.9"/>
+            <path d="M18 22H46" stroke="currentColor" stroke-width="2.75" stroke-linecap="round"/>
+            <path d="M22 22C22 30 42 30 42 38C42 43 37 46 28 46H19" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="44" cy="46" r="2.25" fill="var(--sutemi-accent, #9aa7c2)"/>
+          </svg>
+          <div>
+            <div class="st-brand-title">SUTEMI</div>
+            <div class="st-brand-sub">v0.4 · Firefox 162.0.2</div>
+          </div>
+        </div>
+
+        <nav id="sidebar-nav" class="st-nav" aria-label="Навигация по настройкам"></nav>
+
+        <div class="st-sidebar-footer">
+          <button type="button" id="btn-export-userjs" class="st-btn st-btn--primary st-btn--block">
+            Экспорт user.js
+          </button>
+          <a href="../newtab/index.html" class="st-sidebar-link">Открыть главную</a>
+          <a href="../updates/index.html" class="st-sidebar-link">Обновления</a>
+        </div>
+      </aside>
+
+      <main class="st-main">
+        <header id="section-banner" class="st-banner" hidden>
+          <img
+            id="section-banner-img"
+            class="st-banner-img"
+            src="./assets/banner-eye-slice-placeholder.svg"
+            alt="Панорамный баннер Sutemi"
+          />
+          <div id="section-banner-vignette" class="st-banner-vignette" aria-hidden="true"></div>
+          <div class="st-banner-content">
+            <p class="st-banner-eyebrow">SUTEMI · PRIVACY &amp; ANIME EDITION</p>
+            <h1 id="section-banner-title" class="st-banner-title">Конфиденциальность и безопасность</h1>
+          </div>
+        </header>
+
+        <header id="section-plain-header" class="st-plain-header">
+          <h1 id="section-plain-title" class="st-plain-title">Общие</h1>
+        </header>
+
+        <div id="section-body" class="st-content"></div>
+      </main>
+    </div>
+
+    <div id="st-toast" class="st-toast" role="status" aria-live="polite" hidden></div>
+
+    <script type="module" src="./app.mjs"></script>
+  </body>
+</html>

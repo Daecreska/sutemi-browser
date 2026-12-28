@@ -1,0 +1,40 @@
+{
+  "description": "Native Firefox Multi-Account Container presets for SUTEMI (privacy.userContext.enabled = true)",
+  "containers": [
+    {
+      "id": "google",
+      "name": "Google",
+      "color": "blue",
+      "icon": "fingerprint",
+      "note": "Изоляция аккаунта Google/YouTube от остальных вкладок"
+    },
+    {
+      "id": "work",
+      "name": "Работа",
+      "color": "turquoise",
+      "icon": "briefcase",
+      "note": "Рабочие сервисы, GitHub, почта"
+    },
+    {
+      "id": "games",
+      "name": "Игры",
+      "color": "purple",
+      "icon": "chill",
+      "note": "Steam, Discord Web, игровые магазины"
+    },
+    {
+      "id": "anime",
+      "name": "Аниме",
+      "color": "green",
+      "icon": "circle",
+      "note": "Отдельное хранилище для тайтлов, манги и трекеров"
+    },
+    {
+      "id": "shopping",
+      "name": "Покупки",
+      "color": "orange",
+      "icon": "cart",
+      "note": "Маркетплейсы без отслеживания цен и интересов"
+    }
+  ]
+}

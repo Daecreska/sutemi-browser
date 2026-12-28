@@ -1,0 +1,85 @@
+{
+  "engine": "uBlock Origin",
+  "extensionId": "uBlock0@raymondhill.net",
+  "managementMode": "uBO-managed (user keeps full freedom under normal_installed; import sutemi-custom-filters.txt into uBO → My filters)",
+  "presets": [
+    {
+      "id": "cookie-banners",
+      "category": "Раздражающие элементы",
+      "title": "Блокировщик cookie-баннеров",
+      "description": "Скрывает уведомления о cookies и GDPR-оверлеи. При поломке сайта добавьте домен в исключения uBO.",
+      "uboListIds": ["easylist-cookies", "ublock-cookies-easylist"],
+      "defaultEnabled": true
+    },
+    {
+      "id": "fanboy-annoyances",
+      "category": "Раздражающие элементы",
+      "title": "Fanboy's Annoyances",
+      "description": "Убирает всплывающие окна, чаты поддержки, навязчивые плашки и лишние виджеты на страницах.",
+      "uboListIds": ["fanboy-annoyances", "ublock-annoyances"],
+      "defaultEnabled": true
+    },
+    {
+      "id": "newsletters-promos",
+      "category": "Раздражающие элементы",
+      "title": "Рассылки, промо приложений и соцсети",
+      "description": "Скрывает баннеры «Открыть в приложении», подписки на рассылки и встраиваемые кнопки соцсетей.",
+      "uboListIds": ["fanboy-social"],
+      "defaultEnabled": false
+    },
+    {
+      "id": "anti-ai-suggestions",
+      "category": "ИИ-элементы",
+      "title": "Анти-ИИ подсказки на сайтах",
+      "description": "Косметические правила uBO для скрытия навязчивых ИИ-помощников и сводок на популярных ресурсах.",
+      "uboListIds": ["user-filters"],
+      "customSection": "anti-ai",
+      "defaultEnabled": true
+    },
+    {
+      "id": "yt-shorts",
+      "category": "YouTube",
+      "title": "YouTube Shorts blocker",
+      "description": "Скрывает полки, вкладку и ссылки Shorts на главной странице, в поиске и боковой панели YouTube.",
+      "uboListIds": ["user-filters"],
+      "customSection": "yt-shorts",
+      "defaultEnabled": true
+    },
+    {
+      "id": "yt-autodub",
+      "category": "YouTube",
+      "title": "YouTube autodubbed videos blocker",
+      "description": "Помечает и фильтрует карточки с автодублированием, где доступна соответствующая разметка.",
+      "uboListIds": ["user-filters"],
+      "customSection": "yt-autodub",
+      "defaultEnabled": false
+    },
+    {
+      "id": "yt-end-elements",
+      "category": "YouTube",
+      "title": "YouTube End elements",
+      "description": "Убирает перекрывающие финальные заставки и подсказки поверх последних секунд видео.",
+      "uboListIds": ["user-filters"],
+      "customSection": "yt-end-elements",
+      "defaultEnabled": true
+    },
+    {
+      "id": "yt-members-only",
+      "category": "YouTube",
+      "title": "YouTube Members-only",
+      "description": "Скрывает ролики с пометкой «Только для спонсоров» в лентах и рекомендациях.",
+      "uboListIds": ["user-filters"],
+      "customSection": "yt-members-only",
+      "defaultEnabled": false
+    },
+    {
+      "id": "yt-playables",
+      "category": "YouTube",
+      "title": "YouTube Playables",
+      "description": "Скрывает блок мини-игр Playables на главной странице и в боковом меню YouTube.",
+      "uboListIds": ["user-filters"],
+      "customSection": "yt-playables",
+      "defaultEnabled": true
+    }
+  ]
+}

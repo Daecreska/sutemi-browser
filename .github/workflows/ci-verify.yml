@@ -1,0 +1,42 @@
+name: CI Verify (Configs, Policies & New Tab Tests)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Validate configs, policies, and privacy rules
+        run: node scripts/verify-repo.mjs
+
+      - name: Run unit tests (New Tab, Shared Stage 3, Settings & Updates)
+        run: |
+          node --test browser/newtab/core.test.mjs
+          node --test browser/shared/state.test.mjs
+          node --test browser/settings/model.test.mjs
+          node --test browser/updates/model.test.mjs
+
+      - name: Check JS module syntax
+        run: |
+          node --check browser/shared/state.mjs
+          node --check browser/newtab/core.mjs
+          node --check browser/newtab/app.mjs
+          node --check browser/settings/model.mjs
+          node --check browser/settings/art-editor.mjs
+          node --check browser/settings/app.mjs
+          node --check browser/updates/model.mjs
+          node --check browser/updates/app.mjs
+          node --check installer/ui/app.mjs
+          node --check scripts/verify-repo.mjs

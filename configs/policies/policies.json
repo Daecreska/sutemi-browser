@@ -1,0 +1,93 @@
+{
+  "policies": {
+    "DisableTelemetry": true,
+    "DisableFirefoxStudies": true,
+    "DisablePocket": true,
+    "DisableFeedbackCommands": true,
+    "DisableFirefoxAccounts": true,
+    "DisableProfileRefresh": false,
+    "DisableSystemAddonUpdate": true,
+    "DontCheckDefaultBrowser": true,
+    "NoDefaultBookmarks": true,
+    "OverrideFirstRunPage": "",
+    "OverridePostUpdatePage": "",
+    "OfferToSaveLogins": true,
+    "NetworkPrediction": false,
+    "CaptivePortal": false,
+    "DNSOverHTTPS": {
+      "Enabled": false,
+      "Locked": false
+    },
+    "EnableTrackingProtection": {
+      "Value": true,
+      "Locked": false,
+      "Cryptomining": true,
+      "Fingerprinting": true,
+      "EmailTracking": true
+    },
+    "FirefoxHome": {
+      "Search": true,
+      "TopSites": false,
+      "SponsoredTopSites": false,
+      "Highlights": false,
+      "Pocket": false,
+      "SponsoredPocket": false,
+      "Snippets": false,
+      "Locked": false
+    },
+    "UserMessaging": {
+      "ExtensionRecommendations": false,
+      "FeatureRecommendations": false,
+      "UrlbarInterventions": false,
+      "SkipOnboarding": true,
+      "MoreFromMozilla": false,
+      "Locked": false
+    },
+    "AIControls": {
+      "Default": {
+        "Value": "available",
+        "Locked": false
+      },
+      "SidebarChatbot": {
+        "Value": "available",
+        "Locked": false
+      },
+      "LinkPreviewKeyPoints": {
+        "Value": "available",
+        "Locked": false
+      },
+      "SmartTabGroups": {
+        "Value": "available",
+        "Locked": false
+      },
+      "Translations": {
+        "Value": "available",
+        "Locked": false
+      },
+      "PDFAltText": {
+        "Value": "available",
+        "Locked": false
+      },
+      "SmartWindow": {
+        "Value": "available",
+        "Locked": false
+      },
+      "SpeechRecognition": {
+        "Value": "available",
+        "Locked": false
+      },
+      "CustomWidgets": {
+        "Value": "available",
+        "Locked": false
+      }
+    },
+    "ExtensionSettings": {
+      "uBlock0@raymondhill.net": {
+        "installation_mode": "normal_installed",
+        "install_url": "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi",
+        "default_area": "navbar",
+        "private_browsing": true
+      }
+    }
+  }
+}

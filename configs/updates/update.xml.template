@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  SUTEMI — шаблон update.xml для штатного механизма обновлений Mozilla Firefox / Gecko (AUS + MAR).
+  Не публикуйте неподписанные .mar-файлы! Firefox 162 принимает пакеты только после проверки
+  встроенной RSA-подписи (signmar / NSS) и контрольной суммы SHA-512.
+
+  Подставьте реальные значения на этапе выпуска релиза в GitHub Actions:
+    {{VERSION}}          — версия SUTEMI (например, 0.4.1)
+    {{FIREFOX_VERSION}}  — базовая версия Gecko (например, 162.0.2)
+    {{BUILD_ID}}         — YYYYMMDDHHMMSS
+    {{MAR_URL}}          — HTTPS-ссылка на .mar в GitHub Releases
+    {{MAR_SHA512}}       — SHA-512 (hex lowercase) подписанного .mar
+    {{MAR_SIZE_BYTES}}   — размер подписанного .mar в байтах
+    {{RELEASE_URL}}      — страница заметок к выпуску
+-->
+<updates>
+  <update type="minor"
+          displayVersion="SUTEMI {{VERSION}}"
+          appVersion="{{FIREFOX_VERSION}}"
+          platformVersion="{{FIREFOX_VERSION}}"
+          buildID="{{BUILD_ID}}"
+          detailsURL="{{RELEASE_URL}}">
+    <patch type="complete"
+           URL="{{MAR_URL}}"
+           hashFunction="SHA512"
+           hashValue="{{MAR_SHA512}}"
+           size="{{MAR_SIZE_BYTES}}"/>
+  </update>
+</updates>

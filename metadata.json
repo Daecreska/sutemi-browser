@@ -1,0 +1,6 @@
+{
+  "name": "SUTEMI",
+  "description": "Приватный минималистичный anime-браузер для Windows на базе Mozilla Firefox (Gecko) и zen-browser/surfer — отчёт Этапа 0 (Аудит).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

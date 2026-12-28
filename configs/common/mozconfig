@@ -1,0 +1,36 @@
+# SUTEMI — Common Firefox/Gecko build configuration (Release / MVP v0.1)
+# Loaded by zen-browser/surfer during Windows CI builds.
+
+ac_add_options --enable-application=browser
+ac_add_options --enable-release
+ac_add_options --enable-optimize
+ac_add_options --disable-debug
+ac_add_options --disable-debug-symbols
+ac_add_options --disable-tests
+ac_add_options --disable-geckodriver
+ac_add_options --disable-updater
+
+# Branding (mapped from branding/sutemi during surfer import)
+ac_add_options --with-branding=browser/branding/sutemi
+ac_add_options --with-app-name=sutemi
+ac_add_options --with-app-basename=Sutemi
+
+# Telemetry, crash reporting, and health report strictly disabled at build time
+export MOZ_TELEMETRY_REPORTING=
+export MOZ_SERVICES_HEALTHREPORT=
+export MOZ_CRASHREPORTER=
+export MOZ_DATA_REPORTING=
+ac_add_options --disable-crashreporter
+ac_add_options --disable-parental-controls
+ac_add_options --disable-default-browser-agent
+
+# Keep build deterministic and free of Mozilla API keys / telemetry endpoints
+ac_add_options --without-wasm-sandboxed-libraries
+
+# Disable telemetry/studies at compile time
+mk_add_options MOZ_TELEMETRY_REPORTING=
+mk_add_options MOZ_CRASHREPORTER=
+mk_add_options AUTOCLOBBER=1
+
+# Note: Widevine DRM requires a separate Google license on Windows.
+# Do NOT ship proprietary CDM binaries without explicit licensing.

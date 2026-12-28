@@ -1,0 +1,177 @@
+/* SUTEMI — userChrome.css (Dark Monochrome / Anime Night — MVP v0.1)
+ * Drop into <profile>/chrome/ along with tokens.css and userContent.css.
+ * Works immediately on Firefox & Zen Browser without full recompilation.
+ */
+
+@import url("tokens.css");
+
+:root {
+  --toolbar-bgcolor: var(--sutemi-bg) !important;
+  --toolbar-color: var(--sutemi-text-primary) !important;
+  --lwt-accent-color: var(--sutemi-bg-deep) !important;
+  --lwt-text-color: var(--sutemi-text-primary) !important;
+  --lwt-toolbar-field-background-color: var(--sutemi-surface) !important;
+  --lwt-toolbar-field-color: var(--sutemi-text-primary) !important;
+  --lwt-toolbar-field-border-color: var(--sutemi-border-subtle) !important;
+  --lwt-toolbar-field-focus: var(--sutemi-surface-elevated) !important;
+  --lwt-toolbar-field-focus-color: var(--sutemi-text-primary) !important;
+  --toolbarbutton-hover-background: var(--sutemi-surface-hover) !important;
+  --toolbarbutton-active-background: var(--sutemi-surface-active) !important;
+  --tab-selected-bgcolor: var(--sutemi-surface-elevated) !important;
+  --tab-selected-textcolor: var(--sutemi-text-primary) !important;
+  --chrome-content-separator-color: var(--sutemi-border-subtle) !important;
+  --arrowpanel-background: var(--sutemi-surface) !important;
+  --arrowpanel-color: var(--sutemi-text-primary) !important;
+  --arrowpanel-border-color: var(--sutemi-border) !important;
+  --arrowpanel-border-radius: var(--sutemi-radius-lg) !important;
+  --panel-item-hover-bgcolor: var(--sutemi-surface-hover) !important;
+  --panel-separator-color: var(--sutemi-border-subtle) !important;
+  font-family: var(--sutemi-font-ui) !important;
+}
+
+#navigator-toolbox {
+  background: var(--sutemi-bg-deep) !important;
+  border-bottom: 1px solid var(--sutemi-border-subtle) !important;
+  box-shadow: none !important;
+}
+
+/* Titlebar & compact rounded tabs */
+#TabsToolbar {
+  padding-inline: 6px !important;
+  padding-top: 2px !important;
+}
+
+.tabbrowser-tab {
+  padding-inline: 2px !important;
+}
+
+.tab-background {
+  border-radius: var(--sutemi-radius-md) !important;
+  margin-block: 4px !important;
+  border: 1px solid transparent !important;
+  transition: background-color var(--sutemi-dur-fast) var(--sutemi-ease),
+              border-color var(--sutemi-dur-fast) var(--sutemi-ease) !important;
+}
+
+.tabbrowser-tab:hover > .tab-stack > .tab-background:not([selected]) {
+  background-color: var(--sutemi-surface) !important;
+  border-color: var(--sutemi-border-subtle) !important;
+}
+
+.tabbrowser-tab[selected] > .tab-stack > .tab-background {
+  background-color: var(--sutemi-surface-elevated) !important;
+  border-color: var(--sutemi-border) !important;
+  box-shadow: none !important;
+}
+
+.tab-label {
+  font-family: var(--sutemi-font-ui) !important;
+  font-size: 12.5px !important;
+  letter-spacing: 0.01em !important;
+}
+
+.tab-close-button {
+  border-radius: 6px !important;
+  opacity: 0.65 !important;
+}
+
+.tab-close-button:hover {
+  background-color: var(--sutemi-surface-active) !important;
+  opacity: 1 !important;
+}
+
+/* Remove harsh tab line indicators */
+.tab-line {
+  display: none !important;
+}
+
+/* New tab button */
+#tabs-newtab-button,
+#new-tab-button {
+  border-radius: var(--sutemi-radius-sm) !important;
+}
+
+/* Navigation toolbar */
+#nav-bar {
+  background: var(--sutemi-bg-deep) !important;
+  padding-inline: 8px !important;
+  padding-block: 4px !important;
+  box-shadow: none !important;
+}
+
+/* Rounded minimal address bar */
+#urlbar-background {
+  background-color: var(--sutemi-surface) !important;
+  border: 1px solid var(--sutemi-border) !important;
+  border-radius: var(--sutemi-radius-pill) !important;
+  box-shadow: none !important;
+  transition: border-color var(--sutemi-dur-fast) var(--sutemi-ease),
+              background-color var(--sutemi-dur-fast) var(--sutemi-ease) !important;
+}
+
+#urlbar[focused="true"] > #urlbar-background {
+  background-color: var(--sutemi-surface-elevated) !important;
+  border-color: var(--sutemi-border-strong) !important;
+}
+
+#urlbar-input {
+  font-family: var(--sutemi-font-ui) !important;
+  font-size: 13px !important;
+  color: var(--sutemi-text-primary) !important;
+}
+
+/* Urlbar dropdown results */
+#urlbar[breakout][breakout-extend] > #urlbar-background {
+  border-radius: var(--sutemi-radius-lg) !important;
+  box-shadow: var(--sutemi-shadow-panel) !important;
+}
+
+.urlbarView-row {
+  border-radius: var(--sutemi-radius-sm) !important;
+}
+
+.urlbarView-row[selected] {
+  background-color: var(--sutemi-surface-hover) !important;
+}
+
+/* Toolbar buttons */
+toolbarbutton.toolbarbutton-1 > .toolbarbutton-icon,
+toolbarbutton.toolbarbutton-1 > .toolbarbutton-badge-stack {
+  border-radius: var(--sutemi-radius-sm) !important;
+}
+
+/* Dropdown & context menus */
+menupopup {
+  --panel-background: var(--sutemi-surface) !important;
+  --panel-border-color: var(--sutemi-border) !important;
+  --panel-border-radius: var(--sutemi-radius-md) !important;
+  --panel-color: var(--sutemi-text-primary) !important;
+  --panel-shadow: var(--sutemi-shadow-panel) !important;
+}
+
+menuitem:hover,
+menu:hover {
+  background-color: var(--sutemi-surface-hover) !important;
+  border-radius: 7px !important;
+}
+
+/* Bookmarks bar */
+#PersonalToolbar {
+  background: var(--sutemi-bg-deep) !important;
+  border-bottom: 1px solid var(--sutemi-border-subtle) !important;
+}
+
+/* Clean vertical sidebar / tabs readiness (Stage 2) */
+#sidebar-main,
+#sidebar-box {
+  background-color: var(--sutemi-bg) !important;
+  border-inline-end: 1px solid var(--sutemi-border-subtle) !important;
+}
+
+/* Reduce motion compliance */
+@media (prefers-reduced-motion: reduce) {
+  .tab-background,
+  #urlbar-background {
+    transition: none !important;
+  }
+}

@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Обновления — SUTEMI</title>
+    <link rel="stylesheet" href="../chrome/tokens.css" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="up-shell">
+      <header class="up-topbar">
+        <a href="../newtab/index.html" class="up-brand" aria-label="На главную SUTEMI">
+          <svg class="up-brand-mark" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <rect x="6" y="6" width="52" height="52" rx="14" stroke="currentColor" stroke-width="2.5" stroke-opacity="0.92"/>
+            <path d="M18 22H46" stroke="currentColor" stroke-width="2.75" stroke-linecap="round"/>
+            <path d="M22 22C22 30 42 30 42 38C42 43 37 46 28 46H19" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="44" cy="46" r="2.25" fill="var(--sutemi-accent, #9aa7c2)"/>
+          </svg>
+          <div>
+            <div class="up-brand-title">SUTEMI</div>
+            <div class="up-brand-sub" id="up-version-badge">v0.4.0 · Firefox 162.0.2</div>
+          </div>
+        </a>
+        <nav class="up-nav" aria-label="Навигация браузера">
+          <a href="../newtab/index.html" class="up-nav-link">Главная</a>
+          <a href="../settings/index.html" class="up-nav-link">Настройки</a>
+          <a href="./index.html" class="up-nav-link is-active" aria-current="page">Обновления</a>
+        </nav>
+      </header>
+
+      <main class="up-main">
+        <!-- Eye-slice panoramic banner -->
+        <section class="up-banner" aria-label="Обновления SUTEMI">
+          <img
+            class="up-banner-img"
+            src="../settings/assets/banner-eye-slice-placeholder.svg"
+            alt="Панорамный баннер SUTEMI"
+            data-default-art="true"
+          />
+          <div class="up-banner-vignette" aria-hidden="true"></div>
+          <div class="up-banner-content">
+            <p class="up-banner-eyebrow">sutemi://updates · SIGNED MAR PIPELINE</p>
+            <h1 class="up-banner-title">Обновления и история версий</h1>
+            <p class="up-banner-meta">
+              Текущая сборка: <strong id="up-current-ver">0.4.0</strong> ·
+              Доступна: <strong id="up-available-ver">не проверено</strong>
+            </p>
+          </div>
+        </section>
+
+        <div class="up-grid">
+          <!-- Left column: Controls & Honest Update Check -->
+          <section class="up-col" aria-labelledby="up-col-new-title">
+            <div class="up-section-head">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/>
+              </svg>
+              <h2 id="up-col-new-title">Новое и управление</h2>
+            </div>
+
+            <div class="up-action-block">
+              <div class="up-action-row">
+                <button type="button" id="btn-check-updates" class="up-btn up-btn--primary">
+                  Проверить обновления
+                </button>
+                <span class="up-channel-tag" id="up-channel-tag">Канал: release</span>
+              </div>
+              <div id="up-check-status" class="up-status" role="status" aria-live="polite" hidden>
+                <strong id="up-status-title">Проверка обновлений не настроена</strong>
+                <p id="up-status-detail"></p>
+                <p id="up-status-hint" class="up-status-hint"></p>
+              </div>
+            </div>
+
+            <p class="up-desc">
+              Эффекты главной страницы синхронизируются с настройками и автоматически ставятся на паузу, когда вкладка неактивна.
+            </p>
+
+            <label class="up-toggle-card">
+              <div>
+                <div class="up-toggle-title">Звездопад</div>
+                <div class="up-toggle-sub">Мягкие падающие звёзды с тонким следом на главной</div>
+              </div>
+              <input type="checkbox" id="toggle-meteor" class="up-switch" />
+            </label>
+
+            <label class="up-toggle-card">
+              <div>
+                <div class="up-toggle-title">Показывать заставку</div>
+                <div class="up-toggle-sub">Короткая заставка SUTEMI при открытии браузера</div>
+              </div>
+              <input type="checkbox" id="toggle-splash" class="up-switch" />
+            </label>
+
+            <label class="up-toggle-card">
+              <div>
+                <div class="up-toggle-title">Моргание на главной</div>
+                <div class="up-toggle-sub">Плавная анимация век маскота на стартовом экране</div>
+              </div>
+              <input type="checkbox" id="toggle-blink" class="up-switch" />
+            </label>
+
+            <div class="up-preview-row">
+              <div class="up-blink-frame" aria-hidden="true">
+                <img
+                  src="../newtab/assets/mascot-placeholder.svg"
+                  alt=""
+                  class="up-blink-img"
+                  data-default-art="true"
+                />
+                <span id="up-blink-lid" class="up-blink-lid"></span>
+              </div>
+              <div class="up-preview-copy">
+                <div class="up-toggle-title">Предпросмотр моргания</div>
+                <div class="up-toggle-sub">Проверьте плавность анимации без перехода на главную.</div>
+                <button type="button" id="btn-preview-blink" class="up-btn up-btn--ghost up-btn--sm">
+                  Моргнуть сейчас
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Right column: How to verify & Signing guarantees -->
+          <section class="up-col" aria-labelledby="up-col-help-title">
+            <div class="up-section-head">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                <path d="M9 12l2 2 4-4"/>
+              </svg>
+              <h2 id="up-col-help-title">Как устроены обновления</h2>
+            </div>
+
+            <div class="up-info-list">
+              <div class="up-info-item">
+                <h3>Подписанные .mar-пакеты</h3>
+                <p>
+                  В готовых релизах SUTEMI использует штатный механизм обновлений Mozilla Firefox:
+                  RSA-подписанные архивы <code>.mar</code> и манифест <code>update.xml</code> на GitHub Releases с проверкой SHA-512.
+                </p>
+              </div>
+              <div class="up-info-item">
+                <h3>Никаких скрытых установок</h3>
+                <p>
+                  Неподписанные пакеты отклоняются автоматически. Пока адрес канала не задан в
+                  <code>configs/updates/update-config.json</code>, эта страница честно сообщает об отсутствии подключения.
+                </p>
+              </div>
+              <div class="up-info-item">
+                <h3>Сохранность профиля</h3>
+                <p>
+                  Установщик обновляет файлы программы через атомарную замену <code>.staging</code> и не трогает профиль
+                  <code>%APPDATA%\Sutemi</code> с заметками, закладками и настройками ИИ.
+                </p>
+              </div>
+              <div class="up-info-item">
+                <h3>Проверка эффектов</h3>
+                <p>
+                  Откройте главную страницу: анимации работают только на <code>transform</code> / <code>opacity</code> и
+                  уважают системную настройку уменьшения движения (<code>prefers-reduced-motion</code>).
+                </p>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Expandable Changelog -->
+        <section class="up-changelog" aria-labelledby="up-changelog-title">
+          <h2 id="up-changelog-title" class="up-changelog-heading">История изменений</h2>
+          <div id="up-changelog-list" class="up-changelog-list"></div>
+        </section>
+      </main>
+    </div>
+
+    <script type="module" src="./app.mjs"></script>
+  </body>
+</html>

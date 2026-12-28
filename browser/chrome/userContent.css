@@ -1,0 +1,23 @@
+/* SUTEMI — userContent.css (Dark Monochrome styling for internal Firefox pages) */
+
+@import url("tokens.css");
+
+@-moz-document url-prefix("about:") {
+  :root {
+    --in-content-page-background: var(--sutemi-bg-deep) !important;
+    --in-content-page-color: var(--sutemi-text-primary) !important;
+    --in-content-box-background: var(--sutemi-surface) !important;
+    --in-content-box-border-color: var(--sutemi-border) !important;
+    --in-content-border-color: var(--sutemi-border-subtle) !important;
+    --in-content-primary-button-background: var(--sutemi-cta-bg) !important;
+    --in-content-primary-button-background-hover: var(--sutemi-cta-hover) !important;
+    --in-content-primary-button-text-color: var(--sutemi-ink-inverse) !important;
+    --in-content-accent-color: var(--sutemi-accent) !important;
+    font-family: var(--sutemi-font-ui) !important;
+  }
+
+  body {
+    background-color: var(--sutemi-bg-deep) !important;
+    color: var(--sutemi-text-primary) !important;
+  }
+}

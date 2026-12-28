@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Установка SUTEMI</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="in-shell">
+      <aside class="in-art" aria-label="Иллюстрация SUTEMI">
+        <img id="in-mascot" class="in-art-img" src="./assets/mascot-placeholder.svg" alt="Монохромная иллюстрация Sutemi" />
+        <div class="in-art-fade" aria-hidden="true"></div>
+        <label class="in-art-upload" title="Выбрать свой локальный арт">
+          Свой арт
+          <input id="in-art-file" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="sr-only" />
+        </label>
+      </aside>
+
+      <section class="in-panel">
+        <header class="in-head">
+          <div class="in-brand">
+            <svg class="in-logo" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+              <rect x="6" y="6" width="52" height="52" rx="14" stroke="currentColor" stroke-width="2.5" stroke-opacity="0.92"/>
+              <path d="M18 22H46" stroke="currentColor" stroke-width="2.75" stroke-linecap="round"/>
+              <path d="M22 22C22 30 42 30 42 38C42 43 37 46 28 46H19" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="44" cy="46" r="2.25" fill="#9aa7c2"/>
+            </svg>
+            <div>
+              <div class="in-brand-name">SUTEMI</div>
+              <div class="in-brand-sub">v0.4 · Firefox 162.0.2 · без прав администратора</div>
+            </div>
+          </div>
+          <ol class="in-steps" aria-label="Этапы установки">
+            <li data-step-dot="0" class="is-active">1</li>
+            <li data-step-dot="1">2</li>
+            <li data-step-dot="2">3</li>
+            <li data-step-dot="3">4</li>
+          </ol>
+        </header>
+
+        <!-- Screen 1: Welcome -->
+        <section class="in-screen" data-screen="welcome">
+          <h1 class="in-title">Минималистичный браузер без телеметрии</h1>
+          <p class="in-copy">
+            Установка выполняется только для текущего пользователя в <code>%LOCALAPPDATA%\Programs\Sutemi</code>.
+            Ваши профили хранятся отдельно в <code>%APPDATA%\Sutemi</code> и сохраняются при обновлении.
+          </p>
+          <ul class="in-list">
+            <li>База Mozilla Firefox 162.0.2 (MPL-2.0) и uBlock Origin</li>
+            <li>ИИ-функции выключены по умолчанию, но доступны на переключателе</li>
+            <li>Атомарное обновление через <code>.staging</code> — без дубликатов папок</li>
+          </ul>
+          <div class="in-actions">
+            <button type="button" id="btn-open-uninstall" class="in-btn in-btn--ghost">Удаление</button>
+            <button type="button" id="btn-to-options" class="in-btn in-btn--primary">Продолжить</button>
+          </div>
+        </section>
+
+        <!-- Screen 2: Options & License -->
+        <section class="in-screen" data-screen="options" hidden>
+          <h1 class="in-title">Параметры установки</h1>
+          <label class="in-field">
+            <span>Папка установки (поддерживаются кириллические пути)</span>
+            <input id="in-install-dir" type="text" value="" placeholder="%LOCALAPPDATA%\Programs\Sutemi" />
+          </label>
+          <p id="in-space-info" class="in-meta">Требуется: ~650 МБ свободного места</p>
+
+          <label class="in-check">
+            <input id="in-chk-desktop" type="checkbox" checked />
+            <span>Создать ярлык на рабочем столе</span>
+          </label>
+          <label class="in-check">
+            <input id="in-chk-start" type="checkbox" checked />
+            <span>Добавить в меню «Пуск»</span>
+          </label>
+
+          <div class="in-license-row">
+            <button type="button" id="btn-open-license" class="in-link-btn">Просмотр лицензий (MPL-2.0 и др.)</button>
+            <span class="in-meta">uBlock Origin: GPLv3</span>
+          </div>
+          <p id="in-options-error" class="in-error" role="alert" hidden></p>
+
+          <div class="in-actions">
+            <button type="button" id="btn-back-welcome" class="in-btn in-btn--ghost">Назад</button>
+            <button type="button" id="btn-start-install" class="in-btn in-btn--primary">Установить</button>
+          </div>
+        </section>
+
+        <!-- Screen 3: Progress -->
+        <section class="in-screen" data-screen="progress" hidden>
+          <h1 class="in-title" id="in-progress-title">Установка SUTEMI…</h1>
+          <p id="in-progress-stage" class="in-copy">Подготовка файлов…</p>
+
+          <div class="in-bar-wrap" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="in-progressbar">
+            <div id="in-bar-fill" class="in-bar-fill"></div>
+          </div>
+          <div class="in-bar-meta">
+            <span id="in-progress-pct">0%</span>
+            <span class="in-meta">Атомарная замена · .staging</span>
+          </div>
+
+          <p id="in-progress-error" class="in-error" role="alert" hidden></p>
+
+          <div class="in-actions">
+            <button type="button" id="btn-retry-options" class="in-btn in-btn--ghost" hidden>Вернуться</button>
+            <button type="button" id="btn-cancel-install" class="in-btn in-btn--danger">Отмена</button>
+          </div>
+        </section>
+
+        <!-- Screen 4: Complete -->
+        <section class="in-screen" data-screen="complete" hidden>
+          <h1 class="in-title">Sutemi успешно установлен</h1>
+          <p class="in-copy" id="in-complete-path">Папка установки готова к работе.</p>
+          <p class="in-meta">Запуск первого профиля без телеметрии и навязанного облака.</p>
+          <div class="in-actions">
+            <button type="button" id="btn-close-installer" class="in-btn in-btn--ghost">Закрыть</button>
+            <button type="button" id="btn-launch-sutemi" class="in-btn in-btn--primary">Запустить Sutemi</button>
+          </div>
+        </section>
+
+        <!-- Uninstall screen -->
+        <section class="in-screen" data-screen="uninstall" hidden>
+          <h1 class="in-title">Удаление SUTEMI</h1>
+          <p class="in-copy">Программа будет удалена из выбранной папки и из «Установленных приложений» (HKCU).</p>
+          <label class="in-check">
+            <input id="in-chk-remove-profile" type="checkbox" />
+            <span>Также удалить профиль пользователя (<code>%APPDATA%\Sutemi</code>)</span>
+          </label>
+          <p class="in-meta">По умолчанию ваши закладки, заметки и настройки сохраняются.</p>
+          <p id="in-uninstall-status" class="in-error" role="status" hidden></p>
+          <div class="in-actions">
+            <button type="button" id="btn-uninstall-back" class="in-btn in-btn--ghost">Назад</button>
+            <button type="button" id="btn-confirm-uninstall" class="in-btn in-btn--danger">Удалить Sutemi</button>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <dialog id="in-license-dialog" class="in-dialog">
+      <div class="in-dialog-body">
+        <h2 class="in-dialog-title">Лицензии (MPL-2.0 и сторонние компоненты)</h2>
+        <div class="in-license-text">
+          <p><strong>SUTEMI Browser</strong> — распространяется по лицензии Mozilla Public License 2.0 (MPL-2.0). Исходный код форка и патчи доступны в публичном репозитории.</p>
+          <p><strong>Mozilla Firefox / Gecko</strong> — Mozilla Public License 2.0 (MPL-2.0).</p>
+          <p><strong>uBlock Origin</strong> — GNU General Public License v3.0 (GPLv3), устанавливается из официального AMO через <code>policies.json</code>.</p>
+          <p><strong>WebView2</strong> — используется исключительно этим одноразовым установщиком; сам браузер работает на движке Gecko.</p>
+        </div>
+        <div class="in-actions">
+          <button type="button" id="btn-close-license" class="in-btn in-btn--primary">Понятно</button>
+        </div>
+      </div>
+    </dialog>
+
+    <script type="module" src="./app.mjs"></script>
+  </body>
+</html>

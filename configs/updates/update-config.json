@@ -1,0 +1,14 @@
+{
+  "product": "SUTEMI",
+  "channel": "release",
+  "currentVersion": "0.4.0",
+  "firefoxVersion": "162.0.2",
+  "platform": "WINNT_x86_64-msvc-x64",
+  "feedUrl": "",
+  "releasesPageUrl": "",
+  "signatureRequired": true,
+  "signatureFormat": "mar-rsa-sha384",
+  "marHashAlgorithm": "sha512",
+  "allowUnsignedInstall": false,
+  "notes": "Поле feedUrl оставлено пустым до публикации официального подписанного канала на GitHub Releases. Пока feedUrl пуст, страница sutemi://updates честно сообщает, что проверка обновлений не настроена."
+}

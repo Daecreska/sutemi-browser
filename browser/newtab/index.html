@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Новая вкладка — SUTEMI</title>
+    <link rel="stylesheet" href="../chrome/tokens.css" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body data-paused="false" data-mascot="true" data-stars="true" data-meteors="true" data-cursor-trail="false" data-blink="true">
+    <!-- Optional non-blocking startup splash (CSS transform/opacity only, zero startup delay) -->
+    <div id="nt-splash" class="nt-splash" hidden aria-hidden="true">
+      <div class="nt-splash-inner">
+        <svg class="nt-splash-mark" viewBox="0 0 64 64" fill="none">
+          <rect x="6" y="6" width="52" height="52" rx="14" stroke="currentColor" stroke-width="2.5" stroke-opacity="0.92"/>
+          <path d="M18 22H46" stroke="currentColor" stroke-width="2.75" stroke-linecap="round"/>
+          <path d="M22 22C22 30 42 30 42 38C42 43 37 46 28 46H19" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="44" cy="46" r="2.25" fill="var(--sutemi-accent, #9aa7c2)"/>
+        </svg>
+        <span class="nt-splash-word">SUTEMI</span>
+      </div>
+    </div>
+
+    <div class="nt-starfield" aria-hidden="true">
+      <span class="nt-star nt-star--a"></span>
+      <span class="nt-star nt-star--b"></span>
+      <span class="nt-star nt-star--c"></span>
+      <span class="nt-star nt-star--d"></span>
+      <span class="nt-star nt-star--e"></span>
+      <span class="nt-star nt-star--f"></span>
+      <span class="nt-star nt-star--g"></span>
+      <span class="nt-star nt-star--h"></span>
+      <span class="nt-meteor nt-meteor--1"></span>
+      <span class="nt-meteor nt-meteor--2"></span>
+      <span class="nt-meteor nt-meteor--3"></span>
+    </div>
+
+    <div id="nt-cursor-layer" class="nt-cursor-layer" aria-hidden="true"></div>
+
+    <main class="nt-shell">
+      <aside class="nt-mascot-pane" id="mascot-pane" aria-label="Иллюстрация Sutemi">
+        <img
+          id="mascot-image"
+          class="nt-mascot-image"
+          src="./assets/mascot-placeholder.svg"
+          alt="Минималистичная монохромная иллюстрация Sutemi"
+        />
+        <div id="mascot-blink-layer" class="nt-mascot-blink" aria-hidden="true">
+          <span class="nt-blink-lid nt-blink-lid--top"></span>
+          <span class="nt-blink-lid nt-blink-lid--bottom"></span>
+        </div>
+        <div class="nt-mascot-scrim" aria-hidden="true"></div>
+      </aside>
+
+      <section class="nt-content">
+        <header class="nt-top">
+          <div class="nt-toolbar" role="toolbar" aria-label="Инструменты Sutemi">
+            <button type="button" id="btn-palette" class="nt-tool-btn" aria-label="Быстрые команды (Ctrl+K)" title="Быстрые команды (Ctrl+K)">
+              <span class="nt-mono-glyph" aria-hidden="true">&gt;_</span>
+              <span class="nt-tool-label">Команды</span>
+            </button>
+            <button type="button" id="btn-notes" class="nt-tool-btn" aria-label="Заметки">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <path d="M14 2v6h6"/>
+                <path d="M8 13h8"/>
+                <path d="M8 17h5"/>
+              </svg>
+              <span class="nt-tool-label">Заметки</span>
+            </button>
+            <button type="button" id="btn-readlater" class="nt-tool-btn" aria-label="Читать позже">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+              </svg>
+              <span class="nt-tool-label">Читать позже</span>
+            </button>
+            <a href="../settings/index.html" class="nt-tool-btn" aria-label="Открыть настройки">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="3"/>
+                <path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>
+              </svg>
+              <span class="nt-tool-label">Настройки</span>
+            </a>
+            <a href="../updates/index.html" class="nt-tool-btn" aria-label="Обновления">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/>
+              </svg>
+              <span class="nt-tool-label">Обновления</span>
+            </a>
+          </div>
+
+          <div class="nt-clock" aria-live="off">
+            <time id="clock-time" class="nt-clock-time">00:00</time>
+            <span id="clock-date" class="nt-clock-date"></span>
+          </div>
+        </header>
+
+        <div class="nt-center">
+          <div class="nt-brand" aria-label="SUTEMI">
+            <svg class="nt-brand-mark" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+              <rect x="6" y="6" width="52" height="52" rx="14" stroke="currentColor" stroke-width="2.5" stroke-opacity="0.9"/>
+              <path d="M18 22H46" stroke="currentColor" stroke-width="2.75" stroke-linecap="round"/>
+              <path d="M22 22C22 30 42 30 42 38C42 43 37 46 28 46H19" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="44" cy="46" r="2.25" fill="var(--sutemi-accent, #9aa7c2)"/>
+            </svg>
+            <h1 class="nt-wordmark">SUTEMI</h1>
+          </div>
+
+          <form id="search-form" class="nt-search" role="search">
+            <label for="engine-select" class="sr-only">Поисковая система</label>
+            <select id="engine-select" class="nt-engine-select" aria-label="Поисковая система"></select>
+            <span class="nt-search-divider" aria-hidden="true"></span>
+            <label for="search-input" class="sr-only">Поиск или адрес сайта</label>
+            <input
+              id="search-input"
+              class="nt-search-input"
+              type="text"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="Введите запрос или адрес сайта"
+            />
+            <button type="submit" class="nt-search-submit" aria-label="Перейти">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14"/>
+                <path d="m13 6 6 6-6 6"/>
+              </svg>
+            </button>
+          </form>
+
+          <nav class="nt-links" id="quick-links" aria-label="Быстрые ссылки"></nav>
+        </div>
+
+        <footer class="nt-footer">
+          <span class="nt-version-note">v0.3 · локальный профиль без телеметрии</span>
+          <button
+            type="button"
+            id="btn-customize"
+            class="nt-footer-btn"
+            aria-label="Настроить главную страницу"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 7h10"/>
+              <path d="M18 7h2"/>
+              <circle cx="16" cy="7" r="2"/>
+              <path d="M4 17h4"/>
+              <path d="M12 17h8"/>
+              <circle cx="10" cy="17" r="2"/>
+            </svg>
+            <span>Настроить</span>
+          </button>
+        </footer>
+      </section>
+    </main>
+
+    <button
+      type="button"
+      id="btn-pause"
+      class="nt-pause-btn"
+      aria-pressed="false"
+      aria-label="Приостановить анимации"
+      title="Пауза анимаций"
+    >
+      <svg id="pause-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+        <path d="M9 6v12"/>
+        <path d="M15 6v12"/>
+      </svg>
+    </button>
+
+    <!-- Quick link modal -->
+    <dialog id="link-dialog" class="nt-dialog">
+      <form id="link-form" method="dialog" class="nt-dialog-body">
+        <h2 id="link-dialog-title" class="nt-dialog-title">Добавить ссылку</h2>
+        <label class="nt-field">
+          <span>Название</span>
+          <input id="link-title-input" type="text" maxlength="32" required placeholder="Например, GitHub" />
+        </label>
+        <label class="nt-field">
+          <span>Адрес (URL)</span>
+          <input id="link-url-input" type="text" required placeholder="https://github.com" />
+        </label>
+        <label class="nt-field">
+          <span>Иконка</span>
+          <select id="link-glyph-input">
+            <option value="globe">Сайт</option>
+            <option value="play">Видео</option>
+            <option value="send">Мессенджер</option>
+            <option value="code">Код</option>
+            <option value="message">Сообщество</option>
+            <option value="book">Чтение</option>
+          </select>
+        </label>
+        <p id="link-error" class="nt-error" role="alert" hidden></p>
+        <div class="nt-dialog-actions">
+          <button type="button" id="link-delete-btn" class="nt-btn nt-btn--danger" hidden>Удалить</button>
+          <div class="nt-dialog-actions-right">
+            <button type="button" id="link-cancel-btn" class="nt-btn nt-btn--ghost">Отмена</button>
+            <button type="submit" id="link-save-btn" class="nt-btn nt-btn--primary">Сохранить</button>
+          </div>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- Customize New Tab & Stage 3 effects modal -->
+    <dialog id="settings-dialog" class="nt-dialog nt-dialog--wide">
+      <div class="nt-dialog-body">
+        <h2 class="nt-dialog-title">Настройка главной</h2>
+
+        <label class="nt-field">
+          <span>Тема оформления</span>
+          <select id="opt-theme">
+            <option value="dark">Dark (по умолчанию)</option>
+            <option value="anime-night">Anime Night</option>
+            <option value="monochrome">Monochrome</option>
+            <option value="light">Light</option>
+          </select>
+        </label>
+
+        <label class="nt-toggle-row">
+          <span>Показывать иллюстрацию</span>
+          <input id="opt-show-mascot" type="checkbox" />
+        </label>
+        <label class="nt-toggle-row">
+          <span>Звёзды на фоне</span>
+          <input id="opt-show-stars" type="checkbox" />
+        </label>
+        <label class="nt-toggle-row">
+          <span>Мягкий звездопад</span>
+          <input id="opt-meteor-shower" type="checkbox" />
+        </label>
+        <label class="nt-toggle-row">
+          <span>Лёгкий след за курсором</span>
+          <input id="opt-cursor-trail" type="checkbox" />
+        </label>
+        <label class="nt-toggle-row">
+          <span>Моргание маскота</span>
+          <input id="opt-mascot-blink" type="checkbox" />
+        </label>
+        <label class="nt-toggle-row">
+          <span>Короткая заставка запуска</span>
+          <input id="opt-show-splash" type="checkbox" />
+        </label>
+
+        <div class="nt-inline-actions">
+          <button type="button" id="opt-preview-blink" class="nt-btn nt-btn--ghost">Предпросмотр моргания</button>
+          <button type="button" id="opt-preview-splash" class="nt-btn nt-btn--ghost">Показать заставку</button>
+        </div>
+
+        <label class="nt-field">
+          <span>Своя иллюстрация (локальный файл)</span>
+          <input id="opt-mascot-file" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" />
+        </label>
+        <p id="settings-error" class="nt-error" role="alert" hidden></p>
+        <div class="nt-dialog-actions">
+          <button type="button" id="opt-reset-mascot" class="nt-btn nt-btn--ghost">Сбросить арт</button>
+          <button type="button" id="settings-close-btn" class="nt-btn nt-btn--primary">Готово</button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- Command Palette (>_ / Ctrl+K) -->
+    <dialog id="palette-dialog" class="nt-dialog nt-dialog--palette">
+      <div class="nt-dialog-body nt-palette-body">
+        <div class="nt-palette-search">
+          <span class="nt-mono-glyph" aria-hidden="true">&gt;_</span>
+          <label for="palette-input" class="sr-only">Поиск быстрых команд</label>
+          <input id="palette-input" type="text" autocomplete="off" placeholder="Введите команду, тему или действие..." />
+          <kbd class="nt-kbd">Esc</kbd>
+        </div>
+        <div id="palette-list" class="nt-palette-list" role="listbox" aria-label="Список команд"></div>
+      </div>
+    </dialog>
+
+    <!-- Notes Module -->
+    <dialog id="notes-dialog" class="nt-dialog nt-dialog--panel">
+      <div class="nt-dialog-body">
+        <div class="nt-panel-header">
+          <h2 class="nt-dialog-title">Заметки</h2>
+          <div class="nt-inline-actions">
+            <button type="button" id="notes-export-btn" class="nt-btn nt-btn--ghost">Экспорт JSON</button>
+            <label class="nt-btn nt-btn--ghost nt-file-btn">
+              Импорт
+              <input id="notes-import-input" type="file" accept="application/json" class="sr-only" />
+            </label>
+            <button type="button" id="notes-close-btn" class="nt-btn nt-btn--primary">Закрыть</button>
+          </div>
+        </div>
+        <div class="nt-notes-grid">
+          <div class="nt-notes-list-col">
+            <button type="button" id="note-new-btn" class="nt-btn nt-btn--primary nt-btn--block">+ Новая заметка</button>
+            <div id="notes-list" class="nt-notes-list" role="list"></div>
+          </div>
+          <form id="note-form" class="nt-note-editor">
+            <label class="nt-field">
+              <span>Заголовок</span>
+              <input id="note-title-input" type="text" maxlength="120" placeholder="Название заметки" />
+            </label>
+            <label class="nt-field nt-field--grow">
+              <span>Текст</span>
+              <textarea id="note-body-input" rows="8" placeholder="Запишите мысль, ссылку или список задач..."></textarea>
+            </label>
+            <p id="note-error" class="nt-error" role="alert" hidden></p>
+            <div class="nt-dialog-actions">
+              <button type="button" id="note-delete-btn" class="nt-btn nt-btn--danger" hidden>Удалить</button>
+              <button type="submit" id="note-save-btn" class="nt-btn nt-btn--primary">Сохранить</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- Read Later Module -->
+    <dialog id="readlater-dialog" class="nt-dialog nt-dialog--panel">
+      <div class="nt-dialog-body">
+        <div class="nt-panel-header">
+          <h2 class="nt-dialog-title">Читать позже</h2>
+          <div class="nt-inline-actions">
+            <button type="button" id="rl-export-btn" class="nt-btn nt-btn--ghost">Экспорт JSON</button>
+            <label class="nt-btn nt-btn--ghost nt-file-btn">
+              Импорт
+              <input id="rl-import-input" type="file" accept="application/json" class="sr-only" />
+            </label>
+            <button type="button" id="rl-close-btn" class="nt-btn nt-btn--primary">Закрыть</button>
+          </div>
+        </div>
+        <form id="rl-form" class="nt-rl-form">
+          <input id="rl-title-input" type="text" maxlength="120" placeholder="Название (необязательно)" aria-label="Название страницы" />
+          <input id="rl-url-input" type="text" required placeholder="https://example.com/article" aria-label="Адрес страницы" />
+          <button type="submit" class="nt-btn nt-btn--primary">Добавить</button>
+        </form>
+        <p id="rl-error" class="nt-error" role="alert" hidden></p>
+        <div id="rl-list" class="nt-rl-list" role="list"></div>
+      </div>
+    </dialog>
+
+    <div id="nt-toast" class="nt-toast" role="status" aria-live="polite" hidden></div>
+
+    <script type="module" src="./app.mjs"></script>
+  </body>
+</html>

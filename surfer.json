@@ -1,0 +1,30 @@
+{
+  "name": "SUTEMI",
+  "vendor": "SUTEMI Project",
+  "appId": "org.sutemi.browser",
+  "binaryName": "sutemi",
+  "version": {
+    "product": "firefox",
+    "version": "162.0.2",
+    "candidate": "162.0.2"
+  },
+  "buildOptions": {
+    "windowsUseSymbolicLinks": false
+  },
+  "addons": {},
+  "brands": {
+    "release": {
+      "brandShortName": "Sutemi",
+      "displayVersion": "0.1.0"
+    }
+  },
+  "license": {
+    "ignoredFiles": [
+      ".*\\.json",
+      ".*\\.md",
+      ".*\\.svg",
+      ".*\\.woff2"
+    ],
+    "licenseType": "MPL-2.0"
+  }
+}
