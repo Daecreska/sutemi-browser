@@ -119,12 +119,36 @@ jobs:
         with:
           targets: x86_64-pc-windows-msvc
 
-      - name: Install MozillaBuild & sccache
+      - name: Install MozillaBuild 4.x & sccache
         shell: pwsh
         run: |
           if (-not (Test-Path "C:\mozilla-build\msys2\usr\bin\bash.exe")) {
-            choco install mozilla-build --yes --no-progress
+            Write-Host "Downloading official MozillaBuild 4.x..."
+            $mbSetup = Join-Path $env:SCRATCH_DRIVE "MozillaBuildSetup-Latest.exe"
+            curl.exe --fail --location --retry 5 --retry-delay 3 --output $mbSetup "https://ftp.mozilla.org/pub/mozilla/libraries/win32/MozillaBuildSetup-Latest.exe"
+            # NSIS requires /D=path unquoted and as the very last argument
+            Start-Process -FilePath $mbSetup -ArgumentList '/S', '/D=C:\mozilla-build' -Wait -NoNewWindow
+            Remove-Item -LiteralPath $mbSetup -Force -ErrorAction SilentlyContinue
           }
+
+          $bashCandidates = @(
+            "C:\mozilla-build\msys2\usr\bin\bash.exe",
+            "C:\mozilla-build\msys\bin\bash.exe"
+          )
+          $foundBash = $bashCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $foundBash -and (Test-Path "C:\mozilla-build")) {
+            $foundBash = (Get-ChildItem -Path "C:\mozilla-build" -Recurse -Filter "bash.exe" -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
+          }
+          if (-not $foundBash) {
+            Write-Host "Contents of C:\mozilla-build:"
+            if (Test-Path "C:\mozilla-build") { Get-ChildItem "C:\mozilla-build" | Select-Object Name | Format-Table }
+            throw "MozillaBuild bash.exe not found after installation."
+          }
+
+          "MOZILLABUILD_BASH=$foundBash" | Out-File -FilePath $env:GITHUB_ENV -Append
+          Write-Host "MOZILLABUILD_BASH=$foundBash"
+          & $foundBash --version | Select-Object -First 1
+
           if (-not (Get-Command sccache -ErrorAction SilentlyContinue)) {
             choco install sccache --yes --no-progress
           }
@@ -267,9 +291,15 @@ jobs:
       - name: Bootstrap & build SUTEMI via MozillaBuild mach
         shell: pwsh
         run: |
-          $bashExe = "C:\mozilla-build\msys2\usr\bin\bash.exe"
-          if (-not (Test-Path $bashExe)) {
-            throw "MozillaBuild bash not found at $bashExe"
+          $bashExe = $env:MOZILLABUILD_BASH
+          if (-not $bashExe -or -not (Test-Path $bashExe)) {
+            $bashExe = @(
+              "C:\mozilla-build\msys2\usr\bin\bash.exe",
+              "C:\mozilla-build\msys\bin\bash.exe"
+            ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (-not $bashExe) {
+            throw "MozillaBuild bash.exe not found!"
           }
 
           $env:MSYSTEM = "MINGW64"
@@ -292,6 +322,12 @@ jobs:
           #!/usr/bin/env bash
           set -euo pipefail
           EXTRA_PATH="/c/mozilla-build/bin"
+          if [ -d "/c/mozilla-build/python3" ]; then
+            EXTRA_PATH="/c/mozilla-build/python3:/c/mozilla-build/python3/Scripts:$EXTRA_PATH"
+          fi
+          if [ -d "/c/mozilla-build/msys2/usr/bin" ]; then
+            EXTRA_PATH="$EXTRA_PATH:/c/mozilla-build/msys2/usr/bin"
+          fi
           if [ -n "${USERPROFILE:-}" ]; then
             EXTRA_PATH="$EXTRA_PATH:$(cygpath -u "$USERPROFILE")/.cargo/bin"
           fi
