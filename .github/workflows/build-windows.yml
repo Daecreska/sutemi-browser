@@ -147,7 +147,13 @@ jobs:
       - name: Install @zen-browser/surfer (isolated global CLI)
         shell: pwsh
         run: |
+          if (Test-Path "C:\Program Files\Git\cmd") {
+            "C:\Program Files\Git\cmd" | Out-File -FilePath $env:GITHUB_PATH -Append
+            $env:PATH = "C:\Program Files\Git\cmd;$env:PATH"
+          }
+          where.exe git.exe
           npm install --global @zen-browser/surfer
+          node scripts/patch-surfer-win.mjs
           surfer --version
 
       - name: Download Firefox source via surfer
@@ -178,7 +184,12 @@ jobs:
         shell: pwsh
         run: |
           $env:MOZCONFIG = Join-Path $PWD "configs\windows\mozconfig"
-          surfer import
+          $patchFiles = Get-ChildItem -Path "patches" -Recurse -Filter "*.patch" -ErrorAction SilentlyContinue
+          if ($patchFiles -and $patchFiles.Count -gt 0) {
+            surfer import
+          } else {
+            Write-Host "No .patch files in patches/ yet — skipping surfer import."
+          }
           surfer build
 
       - name: Print sccache stats (non-fatal)

@@ -233,6 +233,9 @@ if (fs.existsSync(buildWinPath)) {
   if (/npm install\s+--no-save\s+@zen-browser\/surfer/.test(wf)) {
     errors.push('.github/workflows/build-windows.yml: install @zen-browser/surfer globally to avoid ERESOLVE with root package.json');
   }
+  if (!wf.includes('scripts/patch-surfer-win.mjs')) {
+    errors.push('.github/workflows/build-windows.yml: must run scripts/patch-surfer-win.mjs to avoid upstream Windows where.exe execa crash');
+  }
 }
 
 // Ensure installer Rust runtime avoids nested _backup anti-pattern and runtime unwrap/expect

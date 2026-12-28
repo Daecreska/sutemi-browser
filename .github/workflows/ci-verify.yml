@@ -39,4 +39,5 @@ jobs:
           node --check browser/updates/model.mjs
           node --check browser/updates/app.mjs
           node --check installer/ui/app.mjs
+          node --check scripts/patch-surfer-win.mjs
           node --check scripts/verify-repo.mjs
