@@ -1,4 +1,4 @@
-name: Build SUTEMI Windows x64 (MVP v0.1)
+name: Build SUTEMI Windows x64 (Firefox 162.0.2)
 
 on:
   workflow_dispatch:
@@ -24,9 +24,9 @@ env:
 jobs:
   build-windows:
     # Public repo windows-latest runner provides 4 vCPU / 16 GB RAM.
-    # Aggressive cleanup frees additional SSD space needed for Firefox/Gecko.
-    # Note: Native windows-latest is chosen over Linux->Windows cross-compile because
-    # zen-browser/surfer + Gecko MSVC/clang-cl packaging is much more reliable on Windows.
+    # Downloads official Firefox source directly from archive.mozilla.org (verified via
+    # Mozilla's SHA256SUMS) and compiles via MozillaBuild ./mach build to avoid upstream
+    # Windows crashes in @zen-browser/surfer's npm CLI (where.exe git.exe / brandConfig).
     runs-on: windows-latest
     timeout-minutes: 340
 
@@ -34,7 +34,12 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Quick pre-build config & test check
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Pre-build config & JS unit test check
         shell: pwsh
         run: |
           node scripts/verify-repo.mjs
@@ -43,7 +48,7 @@ jobs:
           node --test browser/settings/model.test.mjs
           node --test browser/updates/model.test.mjs
 
-      - name: Aggressive disk cleanup & D-drive scratch setup
+      - name: Aggressive disk cleanup & scratch drive setup
         shell: pwsh
         run: |
           Write-Host "=== Disk BEFORE cleanup ==="
@@ -74,32 +79,35 @@ jobs:
             }
           }
 
-          # Route temp files & sccache to D:\ if available and has more free space
           $cFree = (Get-PSDrive C).Free
+          $scratchDrive = "C:"
           if (Test-Path "D:\") {
             $dFree = (Get-PSDrive D).Free
             Write-Host "C: free = $([math]::Round($cFree/1GB, 2)) GB | D: free = $([math]::Round($dFree/1GB, 2)) GB"
-            $scratchDrive = if ($dFree -gt $cFree) { "D:" } else { "C:" }
-          } else {
-            $scratchDrive = "C:"
+            if ($dFree -gt $cFree) { $scratchDrive = "D:" }
           }
 
           $tmpDir = "$scratchDrive\sutemi-tmp"
           $cacheDir = "$scratchDrive\sutemi-sccache"
-          New-Item -ItemType Directory -Force -Path $tmpDir, $cacheDir | Out-Null
+          $srcRoot = "$scratchDrive\sutemi-src"
+          $objDir = "$scratchDrive\sutemi-obj"
+          $mozbuildState = "$scratchDrive\sutemi-mozbuild"
+          $cargoTarget = "$scratchDrive\sutemi-cargo"
 
+          New-Item -ItemType Directory -Force -Path $tmpDir, $cacheDir, $srcRoot, $objDir, $mozbuildState, $cargoTarget | Out-Null
+
+          "SCRATCH_DRIVE=$scratchDrive" | Out-File -FilePath $env:GITHUB_ENV -Append
           "TMP=$tmpDir" | Out-File -FilePath $env:GITHUB_ENV -Append
           "TEMP=$tmpDir" | Out-File -FilePath $env:GITHUB_ENV -Append
           "SCCACHE_DIR=$cacheDir" | Out-File -FilePath $env:GITHUB_ENV -Append
-          "CARGO_TARGET_DIR=$scratchDrive\sutemi-cargo" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "SRC_ROOT=$srcRoot" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "OBJ_DIR=$objDir" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "MOZBUILD_STATE_PATH=$mozbuildState" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "CARGO_TARGET_DIR=$cargoTarget" | Out-File -FilePath $env:GITHUB_ENV -Append
 
+          Write-Host "Selected scratch drive: $scratchDrive"
           Write-Host "=== Disk AFTER cleanup ==="
           Get-PSDrive -PSProvider FileSystem | Select-Object Name, Used, Free | Format-Table -AutoSize
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
 
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
@@ -114,11 +122,17 @@ jobs:
       - name: Install MozillaBuild & sccache
         shell: pwsh
         run: |
-          if (-not (Test-Path "C:\mozilla-build\start-shell.bat")) {
+          if (-not (Test-Path "C:\mozilla-build\msys2\usr\bin\bash.exe")) {
             choco install mozilla-build --yes --no-progress
           }
           if (-not (Get-Command sccache -ErrorAction SilentlyContinue)) {
             choco install sccache --yes --no-progress
+          }
+          if (Test-Path "C:\Program Files\Git\cmd") {
+            "C:\Program Files\Git\cmd" | Out-File -FilePath $env:GITHUB_PATH -Append
+          }
+          if (Test-Path "C:\Program Files\7-Zip") {
+            "C:\Program Files\7-Zip" | Out-File -FilePath $env:GITHUB_PATH -Append
           }
           "C:\mozilla-build\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
           sccache --version
@@ -144,53 +158,167 @@ jobs:
           sccache --zero-stats
           "RUSTC_WRAPPER=sccache" | Out-File -FilePath $env:GITHUB_ENV -Append
 
-      - name: Install @zen-browser/surfer (isolated global CLI)
+      - name: Download & verify official Firefox source (SHA-256)
         shell: pwsh
         run: |
-          if (Test-Path "C:\Program Files\Git\cmd") {
-            "C:\Program Files\Git\cmd" | Out-File -FilePath $env:GITHUB_PATH -Append
-            $env:PATH = "C:\Program Files\Git\cmd;$env:PATH"
+          $surfer = Get-Content "surfer.json" -Raw | ConvertFrom-Json
+          $ffVer = $surfer.version.version
+          if ([string]::IsNullOrWhiteSpace($ffVer)) {
+            throw "surfer.json is missing version.version"
           }
-          where.exe git.exe
-          npm install --global @zen-browser/surfer
-          node scripts/patch-surfer-win.mjs
-          surfer --version
+          Write-Host "Fetching official Mozilla Firefox $ffVer source..."
+          $tarName = "firefox-$ffVer.source.tar.xz"
+          $tarPath = Join-Path $env:SCRATCH_DRIVE $tarName
+          $sumsPath = Join-Path $env:SCRATCH_DRIVE "SHA256SUMS"
+          $baseUrl = "https://archive.mozilla.org/pub/firefox/releases/$ffVer"
 
-      - name: Download Firefox source via surfer
+          Invoke-WebRequest -Uri "$baseUrl/SHA256SUMS" -OutFile $sumsPath
+          $sumLine = Get-Content $sumsPath | Where-Object { $_ -match "source/$tarName$" } | Select-Object -First 1
+          if (-not $sumLine) {
+            throw "Could not find SHA-256 entry for source/$tarName in Mozilla SHA256SUMS"
+          }
+          $expectedHash = ($sumLine -split "\s+")[0].Trim().ToLower()
+
+          curl.exe --fail --location --retry 5 --retry-delay 5 --output $tarPath "$baseUrl/source/$tarName"
+          $actualHash = (Get-FileHash -Path $tarPath -Algorithm SHA256).Hash.ToLower()
+          if ($actualHash -ne $expectedHash) {
+            Remove-Item $tarPath -Force -ErrorAction SilentlyContinue
+            throw "SHA-256 mismatch for $tarName! expected=$expectedHash actual=$actualHash"
+          }
+          Write-Host "SHA-256 verified OK: $actualHash"
+
+          $engineDir = Join-Path $env:SRC_ROOT "firefox-$ffVer"
+          if (Test-Path $engineDir) {
+            Remove-Item -LiteralPath $engineDir -Recurse -Force
+          }
+
+          Write-Host "Extracting $tarName to $env:SRC_ROOT ..."
+          7z x -y -o"$env:SCRATCH_DRIVE\sutemi-tmp" "$tarPath" | Out-Null
+          Remove-Item -LiteralPath $tarPath -Force
+          $innerTarItem = Get-ChildItem -Path "$env:SCRATCH_DRIVE\sutemi-tmp" -Filter "*.tar" | Select-Object -First 1
+          if (-not $innerTarItem) {
+            throw "Inner .tar archive not found after decompressing $tarName"
+          }
+          7z x -y -o"$env:SRC_ROOT" "$($innerTarItem.FullName)" | Out-Null
+          Remove-Item -LiteralPath $innerTarItem.FullName -Force
+
+          if (-not (Test-Path (Join-Path $engineDir "mach"))) {
+            $detected = Get-ChildItem -Path $env:SRC_ROOT -Directory | Where-Object { Test-Path (Join-Path $_.FullName "mach") } | Select-Object -First 1
+            if (-not $detected) {
+              throw "Extracted Firefox source does not contain mach!"
+            }
+            $engineDir = $detected.FullName
+          }
+
+          "ENGINE_DIR=$engineDir" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "FF_VERSION=$ffVer" | Out-File -FilePath $env:GITHUB_ENV -Append
+          Write-Host "ENGINE_DIR=$engineDir"
+          Get-PSDrive -PSProvider FileSystem | Select-Object Name, Used, Free | Format-Table -AutoSize
+
+      - name: Stage full SUTEMI branding, policies & self-contained mozconfig
         shell: pwsh
         run: |
-          surfer download
+          $unofficial = Join-Path $env:ENGINE_DIR "browser\branding\unofficial"
+          $sutemiBrand = Join-Path $env:ENGINE_DIR "browser\branding\sutemi"
+          if (-not (Test-Path $unofficial)) {
+            throw "Missing base branding dir: $unofficial"
+          }
+          if (Test-Path $sutemiBrand) {
+            Remove-Item -LiteralPath $sutemiBrand -Recurse -Force
+          }
+          Copy-Item -Path $unofficial -Destination $sutemiBrand -Recurse -Force
 
-      - name: Stage SUTEMI branding, prefs, policies & New Tab assets
+          # Overlay SUTEMI branding metadata on top of complete Firefox branding skeleton
+          Copy-Item -Path "branding\sutemi\configure.sh" -Destination (Join-Path $sutemiBrand "configure.sh") -Force
+          $ftlDest = Join-Path $sutemiBrand "locales\en-US\brand.ftl"
+          New-Item -ItemType Directory -Force -Path (Split-Path -Parent $ftlDest) | Out-Null
+          Copy-Item -Path "branding\sutemi\brand.ftl" -Destination $ftlDest -Force
+
+          foreach ($brandText in @("locales\en-US\brand.properties", "locales\en-US\brand.dtd")) {
+            $p = Join-Path $sutemiBrand $brandText
+            if (Test-Path $p) {
+              $txt = Get-Content $p -Raw
+              $txt = $txt -replace "Nightly", "Sutemi" -replace "Firefox", "Sutemi"
+              Set-Content -Path $p -Value $txt -Encoding UTF8
+            }
+          }
+
+          # Generate self-contained mozconfig using forward-slash Windows paths (safe for bash + Python)
+          $objFwd = $env:OBJ_DIR -replace '\\', '/'
+          $mozconfigPath = Join-Path $env:SCRATCH_DRIVE "sutemi-mozconfig"
+          $commonLines = Get-Content "configs\common\mozconfig" | Where-Object { $_ -notmatch '^\s*\.\s+' }
+          $winLines = Get-Content "configs\windows\mozconfig" | Where-Object { $_ -notmatch '^\s*\.\s+' }
+
+          $merged = @()
+          $merged += "# Auto-generated self-contained mozconfig for SUTEMI Windows CI"
+          $merged += "mk_add_options MOZ_OBJDIR=$objFwd"
+          $merged += $commonLines
+          $merged += $winLines
+          if (Get-Command sccache -ErrorAction SilentlyContinue) {
+            $merged += "ac_add_options --with-ccache=sccache"
+          }
+          Set-Content -Path $mozconfigPath -Value ($merged -join "`n") -Encoding ascii
+
+          $mozconfigFwd = $mozconfigPath -replace '\\', '/'
+          "MOZCONFIG=$mozconfigFwd" | Out-File -FilePath $env:GITHUB_ENV -Append
+          Write-Host "=== Generated mozconfig ==="
+          Get-Content $mozconfigPath
+
+      - name: Bootstrap & build SUTEMI via MozillaBuild mach
         shell: pwsh
         run: |
-          if (Test-Path "engine") {
-            $brandingDest = "engine\browser\branding\sutemi"
-            New-Item -ItemType Directory -Force -Path $brandingDest | Out-Null
-            Copy-Item -Path "branding\sutemi\*" -Destination $brandingDest -Recurse -Force
+          $bashExe = "C:\mozilla-build\msys2\usr\bin\bash.exe"
+          if (-not (Test-Path $bashExe)) {
+            throw "MozillaBuild bash not found at $bashExe"
+          }
 
-            $prefsDest = "engine\browser\app\profile"
-            New-Item -ItemType Directory -Force -Path $prefsDest | Out-Null
-            Copy-Item -Path "configs\prefs\sutemi-defaults.js" -Destination "$prefsDest\sutemi-defaults.js" -Force
-
-            $distDest = "engine\browser\app\distribution"
-            New-Item -ItemType Directory -Force -Path $distDest | Out-Null
-            Copy-Item -Path "configs\policies\policies.json" -Destination "$distDest\policies.json" -Force
+          $env:MSYSTEM = "MINGW64"
+          $env:CHERE_INVOKING = "1"
+          $env:MOZ_NO_RESET_PATH = "1"
+          $env:MOZILLABUILD = "C:\mozilla-build"
+          $env:SUTEMI_ENGINE = $env:ENGINE_DIR -replace '\\', '/'
+          $env:SUTEMI_STATE = $env:MOZBUILD_STATE_PATH -replace '\\', '/'
+          $env:SUTEMI_OBJ = $env:OBJ_DIR -replace '\\', '/'
+          $env:SUTEMI_MOZCONFIG = $env:MOZCONFIG -replace '\\', '/'
+          $sccCmd = Get-Command sccache -ErrorAction SilentlyContinue
+          if ($sccCmd) {
+            $env:SUTEMI_SCCACHE_DIR_BIN = (Split-Path -Parent $sccCmd.Source) -replace '\\', '/'
           } else {
-            Write-Warning "engine/ directory not found after surfer download — check surfer version/layout."
+            $env:SUTEMI_SCCACHE_DIR_BIN = ""
           }
 
-      - name: Import patches & build SUTEMI
-        shell: pwsh
-        run: |
-          $env:MOZCONFIG = Join-Path $PWD "configs\windows\mozconfig"
-          $patchFiles = Get-ChildItem -Path "patches" -Recurse -Filter "*.patch" -ErrorAction SilentlyContinue
-          if ($patchFiles -and $patchFiles.Count -gt 0) {
-            surfer import
-          } else {
-            Write-Host "No .patch files in patches/ yet — skipping surfer import."
+          $buildScript = Join-Path $env:SCRATCH_DRIVE "run-mach.sh"
+          $scriptBody = @'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          EXTRA_PATH="/c/mozilla-build/bin"
+          if [ -n "${USERPROFILE:-}" ]; then
+            EXTRA_PATH="$EXTRA_PATH:$(cygpath -u "$USERPROFILE")/.cargo/bin"
+          fi
+          if [ -n "${SUTEMI_SCCACHE_DIR_BIN:-}" ]; then
+            EXTRA_PATH="$EXTRA_PATH:$(cygpath -u "$SUTEMI_SCCACHE_DIR_BIN")"
+          fi
+          export PATH="$EXTRA_PATH:$PATH"
+          export MOZCONFIG="$SUTEMI_MOZCONFIG"
+          export MOZBUILD_STATE_PATH="$SUTEMI_STATE"
+          export MOZ_OBJDIR="$SUTEMI_OBJ"
+          echo "=== Tool check ==="
+          command -v git python3 cargo rustc sccache || true
+          echo "MOZCONFIG=$MOZCONFIG"
+          echo "MOZ_OBJDIR=$MOZ_OBJDIR"
+          cd "$SUTEMI_ENGINE"
+          ./mach --no-interactive bootstrap --application-choice=browser
+          ./mach build
+          '@
+          # Strip leading indentation added by YAML block scalar
+          $cleanBody = ($scriptBody -split "`r?`n" | ForEach-Object { $_.TrimStart() }) -join "`n"
+          Set-Content -Path $buildScript -Value $cleanBody -Encoding ascii
+
+          $buildScriptFwd = $buildScript -replace '\\', '/'
+          & $bashExe -l "$buildScriptFwd"
+          if ($LASTEXITCODE -ne 0) {
+            throw "mach build failed with exit code $LASTEXITCODE"
           }
-          surfer build
 
       - name: Print sccache stats (non-fatal)
         if: always()
@@ -209,22 +337,38 @@ jobs:
           path: ${{ env.SCCACHE_DIR }}
           key: sutemi-win-sccache-${{ hashFiles('surfer.json', 'configs/**/*.mozconfig') }}-${{ github.run_id }}
 
-      - name: Package portable archive & SHA-256 checksums
+      - name: Package portable archive, AutoConfig defaults & SHA-256
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path "out" | Out-Null
-          $distDir = Get-ChildItem -Path "engine" -Recurse -Directory -Filter "dist" -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (-not $distDir) {
-            throw "Build dist directory not found. Inspect surfer build logs above."
-          }
-          $binDir = Join-Path $distDir.FullName "bin"
+          $binDir = Join-Path $env:OBJ_DIR "dist\bin"
           if (-not (Test-Path $binDir)) {
-            $binDir = $distDir.FullName
+            throw "Expected build output not found at $binDir"
+          }
+          if (-not (Test-Path (Join-Path $binDir "sutemi.exe")) -and -not (Test-Path (Join-Path $binDir "firefox.exe"))) {
+            Get-ChildItem $binDir | Select-Object Name | Format-Table
+            throw "Neither sutemi.exe nor firefox.exe found in $binDir"
           }
 
-          # Ensure distribution/policies.json and user-ready UI assets are bundled
-          New-Item -ItemType Directory -Force -Path "$binDir\distribution", "$binDir\sutemi-ui\chrome", "$binDir\sutemi-ui\shared", "$binDir\sutemi-ui\newtab", "$binDir\sutemi-ui\settings", "$binDir\sutemi-ui\updates", "$binDir\sutemi-ui\configs\updates" | Out-Null
-          Copy-Item -Path "configs\policies\policies.json" -Destination "$binDir\distribution\policies.json" -Force
+          # Enterprise policies (uBlock Origin + private_browsing, AIControls Locked: false)
+          $distDir = Join-Path $binDir "distribution"
+          $prefDir = Join-Path $binDir "defaults\pref"
+          New-Item -ItemType Directory -Force -Path $distDir, $prefDir | Out-Null
+          Copy-Item -Path "configs\policies\policies.json" -Destination (Join-Path $distDir "policies.json") -Force
+
+          # Official Firefox AutoConfig using defaultPref() so user choices ALWAYS persist across restarts
+          $autoConfigJs = @(
+            'pref("general.config.filename", "sutemi.cfg");',
+            'pref("general.config.obscure_value", 0);'
+          ) -join "`n"
+          Set-Content -Path (Join-Path $prefDir "autoconfig.js") -Value $autoConfigJs -Encoding ascii
+
+          $rawDefaults = Get-Content "configs\prefs\sutemi-defaults.js" -Raw
+          $cfgBody = $rawDefaults -replace '(?m)^pref\(', 'defaultPref('
+          Set-Content -Path (Join-Path $binDir "sutemi.cfg") -Value ("// SUTEMI default preferences (AutoConfig, unlocked)`n" + $cfgBody) -Encoding utf8
+
+          # Bundle offline Sutemi UI assets (zero external CDNs)
+          New-Item -ItemType Directory -Force -Path "$binDir\sutemi-ui\chrome", "$binDir\sutemi-ui\shared", "$binDir\sutemi-ui\newtab", "$binDir\sutemi-ui\settings", "$binDir\sutemi-ui\updates", "$binDir\sutemi-ui\configs\updates" | Out-Null
           Copy-Item -Path "browser\chrome\*" -Destination "$binDir\sutemi-ui\chrome" -Recurse -Force
           Copy-Item -Path "browser\shared\*" -Destination "$binDir\sutemi-ui\shared" -Recurse -Force
           Copy-Item -Path "browser\newtab\*" -Destination "$binDir\sutemi-ui\newtab" -Recurse -Force
@@ -233,8 +377,13 @@ jobs:
           Copy-Item -Path "configs\updates\*" -Destination "$binDir\sutemi-ui\configs\updates" -Recurse -Force
           Copy-Item -Path "configs\prefs\user.js" -Destination "$binDir\sutemi-ui\user.js" -Force
 
-          $archive = "out\sutemi-win64-portable.zip"
-          Compress-Archive -Path "$binDir\*" -DestinationPath $archive -Force
+          $archive = Join-Path $PWD "out\sutemi-win64-portable.zip"
+          if (Test-Path $archive) { Remove-Item $archive -Force }
+          7z a -tzip -mx=5 "$archive" "$binDir\*" | Out-Null
+          if ($LASTEXITCODE -ne 0) {
+            throw "7z packaging failed with exit code $LASTEXITCODE"
+          }
+
           $hash = (Get-FileHash -Path $archive -Algorithm SHA256).Hash.ToLower()
           "$hash  sutemi-win64-portable.zip" | Out-File -FilePath "out\SHA256SUMS.txt" -Encoding ascii
           Get-ChildItem "out"

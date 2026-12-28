@@ -230,11 +230,17 @@ if (tauriConf && tauriConf.app?.withGlobalTauri !== true) {
 const buildWinPath = path.resolve('.github/workflows/build-windows.yml');
 if (fs.existsSync(buildWinPath)) {
   const wf = fs.readFileSync(buildWinPath, 'utf8');
-  if (/npm install\s+--no-save\s+@zen-browser\/surfer/.test(wf)) {
-    errors.push('.github/workflows/build-windows.yml: install @zen-browser/surfer globally to avoid ERESOLVE with root package.json');
+  if (/npm install.*@zen-browser\/surfer/.test(wf)) {
+    errors.push('.github/workflows/build-windows.yml: must not depend on broken @zen-browser/surfer npm CLI');
   }
-  if (!wf.includes('scripts/patch-surfer-win.mjs')) {
-    errors.push('.github/workflows/build-windows.yml: must run scripts/patch-surfer-win.mjs to avoid upstream Windows where.exe execa crash');
+  if (!wf.includes('SHA256SUMS')) {
+    errors.push('.github/workflows/build-windows.yml: must verify Firefox source tarball against Mozilla SHA256SUMS');
+  }
+  if (!wf.includes('browser\\branding\\unofficial')) {
+    errors.push('.github/workflows/build-windows.yml: must copy unofficial branding skeleton before overlaying sutemi branding');
+  }
+  if (!wf.includes('defaultPref(') || !wf.includes('autoconfig.js')) {
+    errors.push('.github/workflows/build-windows.yml: must package sutemi-defaults.js via AutoConfig defaultPref()');
   }
 }
 
