@@ -2,14 +2,9 @@
 . "$topsrcdir/../configs/common/mozconfig"
 
 ac_add_options --target=x86_64-pc-windows-msvc
-ac_add_options --enable-rust-simd
 
-# Use sccache when available on CI runner (gracefully skipped if absent locally)
+# Use 4 parallel jobs matching public 4-vCPU / 16 GB RAM windows-latest runner
 mk_add_options MOZ_MAKE_FLAGS="-j4"
 
-# Lean linker settings suitable for 16 GB RAM public windows-latest runners
+# Lean build settings suitable for Windows MSVC (lld-link & SIMD are selected automatically)
 ac_add_options --disable-debug-js-modules
-ac_add_options --enable-linker=lld
-
-# Per-user install layout (no elevated Windows services)
-ac_add_options --disable-maintenance-service

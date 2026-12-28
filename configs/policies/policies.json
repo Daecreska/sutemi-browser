@@ -8,6 +8,7 @@
     "DisableProfileRefresh": false,
     "DisableSystemAddonUpdate": true,
     "DontCheckDefaultBrowser": true,
+    "DisableDefaultBrowserAgent": true,
     "NoDefaultBookmarks": true,
     "OverrideFirstRunPage": "",
     "OverridePostUpdatePage": "",

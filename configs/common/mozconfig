@@ -22,7 +22,6 @@ export MOZ_CRASHREPORTER=
 export MOZ_DATA_REPORTING=
 ac_add_options --disable-crashreporter
 ac_add_options --disable-parental-controls
-ac_add_options --disable-default-browser-agent
 
 # Keep build deterministic and free of Mozilla API keys / telemetry endpoints
 ac_add_options --without-wasm-sandboxed-libraries

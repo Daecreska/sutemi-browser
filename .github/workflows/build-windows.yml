@@ -278,9 +278,6 @@ jobs:
           $merged += "mk_add_options MOZ_OBJDIR=$objFwd"
           $merged += $commonLines
           $merged += $winLines
-          if (Get-Command sccache -ErrorAction SilentlyContinue) {
-            $merged += "ac_add_options --with-ccache=sccache"
-          }
           Set-Content -Path $mozconfigPath -Value ($merged -join "`n") -Encoding ascii
 
           $mozconfigFwd = $mozconfigPath -replace '\\', '/'
