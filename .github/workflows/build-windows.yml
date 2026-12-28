@@ -144,15 +144,16 @@ jobs:
           sccache --zero-stats
           "RUSTC_WRAPPER=sccache" | Out-File -FilePath $env:GITHUB_ENV -Append
 
-      - name: Install @zen-browser/surfer
+      - name: Install @zen-browser/surfer (isolated global CLI)
         shell: pwsh
         run: |
-          npm install --no-save @zen-browser/surfer
+          npm install --global @zen-browser/surfer
+          surfer --version
 
       - name: Download Firefox source via surfer
         shell: pwsh
         run: |
-          npx surfer download
+          surfer download
 
       - name: Stage SUTEMI branding, prefs, policies & New Tab assets
         shell: pwsh
@@ -177,8 +178,8 @@ jobs:
         shell: pwsh
         run: |
           $env:MOZCONFIG = Join-Path $PWD "configs\windows\mozconfig"
-          npx surfer import
-          npx surfer build
+          surfer import
+          surfer build
 
       - name: Print sccache stats (non-fatal)
         if: always()

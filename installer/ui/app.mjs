@@ -4,9 +4,22 @@
  */
 
 const tauri = window.__TAURI__;
-const hasTauri = Boolean(tauri?.core?.invoke);
-const invoke = hasTauri ? tauri.core.invoke : null;
+const invoke = tauri?.core?.invoke ?? window.__TAURI_INTERNALS__?.invoke ?? null;
+const hasTauri = typeof invoke === 'function';
 const listen = tauri?.event?.listen ?? null;
+
+function closeWindow() {
+  try {
+    const win = tauri?.window?.getCurrentWindow?.();
+    if (win && typeof win.close === 'function') {
+      win.close();
+      return;
+    }
+  } catch {
+    // Fallback below
+  }
+  window.close();
+}
 
 const screens = [...document.querySelectorAll('.in-screen')];
 const dots = [...document.querySelectorAll('[data-step-dot]')];
@@ -142,13 +155,13 @@ document.getElementById('btn-launch-sutemi').addEventListener('click', async () 
   if (!hasTauri) return;
   try {
     await invoke('launch_sutemi', { installDir: installDirInput.value.trim() });
-    window.close();
+    closeWindow();
   } catch (err) {
     completePathEl.textContent = String(err);
   }
 });
 
-document.getElementById('btn-close-installer').addEventListener('click', () => window.close());
+document.getElementById('btn-close-installer').addEventListener('click', () => closeWindow());
 
 document.getElementById('btn-confirm-uninstall').addEventListener('click', async () => {
   if (!hasTauri) {

@@ -222,6 +222,19 @@ for (const file of ['browser/updates/index.html', 'browser/updates/app.mjs', 'br
   }
 }
 
+// Validate Tauri 2 installer global IPC & capabilities (prevents preview-mode fallback in sutemi-setup.exe)
+const tauriConf = readJson('installer/src-tauri/tauri.conf.json');
+if (tauriConf && tauriConf.app?.withGlobalTauri !== true) {
+  errors.push('installer/src-tauri/tauri.conf.json: app.withGlobalTauri must be true so window.__TAURI__ is available');
+}
+const buildWinPath = path.resolve('.github/workflows/build-windows.yml');
+if (fs.existsSync(buildWinPath)) {
+  const wf = fs.readFileSync(buildWinPath, 'utf8');
+  if (/npm install\s+--no-save\s+@zen-browser\/surfer/.test(wf)) {
+    errors.push('.github/workflows/build-windows.yml: install @zen-browser/surfer globally to avoid ERESOLVE with root package.json');
+  }
+}
+
 // Ensure installer Rust runtime avoids nested _backup anti-pattern and runtime unwrap/expect
 for (const rsFile of ['installer/src-tauri/src/install_ops.rs', 'installer/src-tauri/src/main.rs']) {
   const full = path.resolve(rsFile);
@@ -291,6 +304,7 @@ const requiredFiles = [
   'configs/updates/update.xml.template',
   'installer/src-tauri/Cargo.toml',
   'installer/src-tauri/tauri.conf.json',
+  'installer/src-tauri/capabilities/default.json',
   'installer/src-tauri/build.rs',
   'installer/src-tauri/src/install_ops.rs',
   'installer/src-tauri/src/main.rs',
