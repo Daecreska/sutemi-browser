@@ -257,6 +257,16 @@ if (fs.existsSync(brandCfgPath)) {
   }
 }
 
+const commonMozconfigPath = path.resolve('configs/common/mozconfig');
+if (fs.existsSync(commonMozconfigPath)) {
+  const mozcfg = fs.readFileSync(commonMozconfigPath, 'utf8');
+  for (const banned of ['MOZ_SERVICES_HEALTHREPORT', 'MOZ_DATA_REPORTING', 'MOZ_TELEMETRY_REPORTING', 'MOZ_CRASHREPORTER']) {
+    if (new RegExp(`^\\s*(?:export\\s+|mk_add_options\\s+)${banned}=`, 'm').test(mozcfg)) {
+      errors.push(`configs/common/mozconfig: ${banned} must not be exported/set in mozconfig (causes InvalidOptionError on Firefox 140+/162.0.2)`);
+    }
+  }
+}
+
 // Ensure installer Rust runtime avoids nested _backup anti-pattern and runtime unwrap/expect
 for (const rsFile of ['installer/src-tauri/src/install_ops.rs', 'installer/src-tauri/src/main.rs']) {
   const full = path.resolve(rsFile);

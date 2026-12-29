@@ -16,20 +16,17 @@ ac_add_options --with-app-name=sutemi
 ac_add_options --with-app-basename=Sutemi
 ac_add_options --with-distribution-id=org.sutemi.browser
 
-# Telemetry, crash reporting, and health report strictly disabled at build time
-export MOZ_TELEMETRY_REPORTING=
-export MOZ_SERVICES_HEALTHREPORT=
-export MOZ_CRASHREPORTER=
-export MOZ_DATA_REPORTING=
+# Telemetry, crash reporting, and health report disabled at build time
+# Note: In Firefox 140+/162.0.2, project flags such as MOZ_SERVICES_HEALTHREPORT
+# cannot be set via mozconfig ("InvalidOptionError: can not be set by mozconfig.
+# Values are accepted from: implied"). They are disabled via imply_option() in
+# browser/moz.configure during the CI staging step (plus policies.json & AutoConfig).
 ac_add_options --disable-crashreporter
 ac_add_options --disable-parental-controls
 
 # Keep build deterministic and free of Mozilla API keys / telemetry endpoints
 ac_add_options --without-wasm-sandboxed-libraries
 
-# Disable telemetry/studies at compile time
-mk_add_options MOZ_TELEMETRY_REPORTING=
-mk_add_options MOZ_CRASHREPORTER=
 mk_add_options AUTOCLOBBER=1
 
 # Note: Widevine DRM requires a separate Google license on Windows.

@@ -270,18 +270,22 @@ jobs:
             }
           }
 
-          # In Firefox 140+/162.0.2, project flags like MOZ_APP_VENDOR (and potentially
-          # MOZ_APP_PROFILE / MOZ_APP_REMOTINGNAME / MOZ_APP_DISPLAYNAME) cannot be set
-          # in confvars/configure.sh. Apply them properly via imply_option() in browser/moz.configure
-          # and sanitize configure.sh against any implied-only flags found in the downloaded source tree.
+          # In Firefox 140+/162.0.2, project flags like MOZ_APP_VENDOR and
+          # MOZ_SERVICES_HEALTHREPORT cannot be set in confvars/configure.sh or
+          # mozconfig ("Values are accepted from: implied"). Apply branding and
+          # telemetry overrides via imply_option() in browser/moz.configure and
+          # sanitize both configure.sh and sutemi-mozconfig against all declared
+          # project_flag / implied-only flags in the downloaded Firefox source tree.
           $patchPy = @'
           import os, pathlib, re
 
           engine = pathlib.Path(os.environ["ENGINE_DIR"])
           browser_cfg = engine / "browser" / "moz.configure"
           toolkit_cfg = engine / "toolkit" / "moz.configure"
+          build_cfg_dir = engine / "build" / "moz.configure"
           unofficial_sh = engine / "browser" / "branding" / "unofficial" / "configure.sh"
           sutemi_sh = engine / "browser" / "branding" / "sutemi" / "configure.sh"
+          mozconfig_path = pathlib.Path(os.environ["SUTEMI_MOZCONFIG_PATH"])
 
           def read_text(p):
               return p.read_text(encoding="utf-8") if p.exists() else ""
@@ -292,22 +296,31 @@ jobs:
 
           b_text = read_text(browser_cfg)
           t_text = read_text(toolkit_cfg)
-          combined_cfg = b_text + "\n" + t_text
+          build_texts = []
+          if build_cfg_dir.exists():
+              for cfg_file in sorted(build_cfg_dir.rglob("*.configure")):
+                  build_texts.append(read_text(cfg_file))
+          combined_cfg = "\n".join([b_text, t_text, *build_texts])
 
-          # Collect all project_flag / implied-only flag names declared in browser/toolkit moz.configure
+          # Collect all project_flag / implied-only flag names declared in browser/toolkit/build moz.configure
           project_flags = set(re.findall(r'project_flag\(\s*(?:env\s*=\s*)?["\']([A-Z0-9_]+)["\']', combined_cfg))
           implied_in_browser = set(re.findall(r'imply_option\(\s*["\']([A-Z0-9_]+)["\']', b_text))
           implied_in_all = set(re.findall(r'imply_option\(\s*["\']([A-Z0-9_]+)["\']', combined_cfg))
           restricted_flags = project_flags | implied_in_all
 
-          desired_implies = {
+          # Also detect option(env="FOO", ...) whose origins exclude mozconfig/confvars
+          for m in re.finditer(r'option\(\s*env\s*=\s*["\']([A-Z0-9_]+)["\'][^)]*\)', combined_cfg, re.S):
+              if "origins=" in m.group(0) and "mozconfig" not in m.group(0):
+                  restricted_flags.add(m.group(1))
+
+          desired_string_implies = {
               "MOZ_APP_VENDOR": "SUTEMI Project",
               "MOZ_APP_PROFILE": "Sutemi",
               "MOZ_APP_REMOTINGNAME": "sutemi",
           }
 
           modified = False
-          for key, val in desired_implies.items():
+          for key, val in desired_string_implies.items():
               pat = re.compile(rf'(imply_option\(\s*["\']{key}["\']\s*,\s*)(["\'])[^"\']*\2')
               if pat.search(b_text):
                   b_text = pat.sub(rf'\1"{val}"', b_text)
@@ -323,11 +336,29 @@ jobs:
                       sutemi_sh.write_text(sh_cur.rstrip() + f"\n{key}={val}\n", encoding="utf-8", newline="\n")
                       print(f"Added {key}={val} to browser/branding/sutemi/configure.sh")
 
+          # Disable telemetry / health report / data reporting safely via imply_option(..., False)
+          desired_disable_implies = [
+              "MOZ_SERVICES_HEALTHREPORT",
+              "MOZ_DATA_REPORTING",
+              "MOZ_TELEMETRY_REPORTING",
+          ]
+          for key in desired_disable_implies:
+              pat = re.compile(
+                  rf'(imply_option\(\s*["\']{key}["\']\s*,\s*)(True|False|"[^"]*"|\'[^\']*\'|[A-Za-z_][A-Za-z0-9_]*)'
+              )
+              if pat.search(b_text):
+                  b_text = pat.sub(r'\1False', b_text)
+                  print(f'Updated imply_option("{key}", False) in browser/moz.configure')
+                  modified = True
+              elif key in project_flags and key not in implied_in_browser:
+                  b_text += f'\nimply_option("{key}", False)\n'
+                  print(f'Appended imply_option("{key}", False) to browser/moz.configure')
+                  modified = True
+
           if modified and browser_cfg.exists():
               browser_cfg.write_text(b_text, encoding="utf-8", newline="\n")
 
           # Strip any assignment in sutemi configure.sh whose variable is a project_flag/implied flag
-          # (prevents InvalidOptionError: can not be set by confvars)
           sh_lines = []
           for line in read_text(sutemi_sh).splitlines():
               m = re.match(r'^\s*([A-Z0-9_]+)=', line)
@@ -340,17 +371,127 @@ jobs:
           print("=== Final browser/branding/sutemi/configure.sh ===")
           print(final_sh.strip())
 
-          # Check mozconfig flags against downloaded Firefox source tree
-          mozconfig_path = pathlib.Path(os.environ["SUTEMI_MOZCONFIG_PATH"])
-          mc_text = read_text(mozconfig_path)
+          # Strip any export/mk_add_options assignment in sutemi-mozconfig whose variable is restricted
+          safe_mk_vars = {"MOZ_OBJDIR", "MOZ_MAKE_FLAGS", "AUTOCLOBBER"}
+          mc_lines = []
+          mc_changed = False
+          for line in read_text(mozconfig_path).splitlines():
+              m_exp = re.match(r'^\s*(?:export\s+)?([A-Z0-9_]+)=', line)
+              m_mk = re.match(r'^\s*mk_add_options\s+([A-Z0-9_]+)=', line)
+              if m_exp and m_exp.group(1) in restricted_flags:
+                  print(f"Removed implied-only flag from mozconfig: {m_exp.group(1)}")
+                  mc_changed = True
+                  continue
+              if m_mk and m_mk.group(1) not in safe_mk_vars and m_mk.group(1) in restricted_flags:
+                  print(f"Removed implied-only mk_add_options from mozconfig: {m_mk.group(1)}")
+                  mc_changed = True
+                  continue
+              mc_lines.append(line)
+          if mc_changed:
+              mozconfig_path.write_text("\n".join(mc_lines).rstrip() + "\n", encoding="utf-8", newline="\n")
+
+          # Check ac_add_options flags against browser/toolkit/build configure files and old-configure.in
           old_cfg = read_text(engine / "old-configure.in")
-          for opt in ["--with-app-name", "--with-app-basename", "--with-distribution-id"]:
-              if opt in mc_text and opt not in combined_cfg and opt not in old_cfg:
-                  print(f"Note: {opt} not found directly in browser/toolkit moz.configure or old-configure.in")
+          all_opts = combined_cfg + "\n" + old_cfg
+          for line in mc_lines:
+              m_opt = re.match(r'^\s*ac_add_options\s+(--[a-z0-9-]+)', line)
+              if not m_opt:
+                  continue
+              opt = m_opt.group(1)
+              base = re.sub(r'^--(enable|disable|with|without)-', '', opt)
+              if base not in all_opts:
+                  print(f"Note: ac_add_options {opt} not found directly in browser/toolkit/build configure files")
           '@
           $cleanPatchPy = ($patchPy -split "`r?`n" | ForEach-Object { $_.TrimEnd() }) -join "`n"
           $patchScript = Join-Path $env:SCRATCH_DRIVE "patch-branding.py"
           [System.IO.File]::WriteAllText($patchScript, $cleanPatchPy + "`n", (New-Object System.Text.UTF8Encoding($false)))
+
+          # Pre-flight auto-heal configure helper (runs fast ./mach configure before long ./mach build)
+          $preflightPy = @'
+          import os, pathlib, re, subprocess, sys
+
+          engine = pathlib.Path(os.environ["SUTEMI_ENGINE"])
+          mozconfig = pathlib.Path(os.environ["MOZCONFIG"])
+          sutemi_sh = engine / "browser" / "branding" / "sutemi" / "configure.sh"
+
+          OPTIONAL_FLAGS = {
+              "--with-app-basename",
+              "--with-distribution-id",
+              "--disable-geckodriver",
+              "--disable-parental-controls",
+              "--disable-debug-js-modules",
+          }
+
+          def remove_var(path, var):
+              if not path.exists():
+                  return False
+              lines = path.read_text(encoding="utf-8").splitlines()
+              rx = re.compile(rf'^\s*(?:export\s+|mk_add_options\s+)?{re.escape(var)}=')
+              kept = [l for l in lines if not rx.match(l)]
+              if len(kept) != len(lines):
+                  path.write_text("\n".join(kept).rstrip() + "\n", encoding="utf-8", newline="\n")
+                  print(f"[auto-heal] Removed {var}= from {path}")
+                  return True
+              return False
+
+          def remove_flag(path, flag):
+              if not path.exists():
+                  return False
+              lines = path.read_text(encoding="utf-8").splitlines()
+              rx = re.compile(rf'^\s*ac_add_options\s+{re.escape(flag)}(?:=|\s|$)')
+              kept = [l for l in lines if not rx.match(l)]
+              if len(kept) != len(lines):
+                  path.write_text("\n".join(kept).rstrip() + "\n", encoding="utf-8", newline="\n")
+                  print(f"[auto-heal] Removed ac_add_options {flag} from {path}")
+                  return True
+              return False
+
+          for attempt in range(1, 7):
+              print(f"=== Pre-flight ./mach configure (attempt {attempt}/6) ===")
+              proc = subprocess.run(
+                  [sys.executable, "mach", "configure"],
+                  cwd=str(engine),
+                  stdout=subprocess.PIPE,
+                  stderr=subprocess.STDOUT,
+                  text=True,
+                  encoding="utf-8",
+                  errors="replace",
+              )
+              print(proc.stdout)
+              if proc.returncode == 0:
+                  print("=== Pre-flight configure PASSED ===")
+                  sys.exit(0)
+
+              # Pattern 1: InvalidOptionError: VAR=... can not be set by mozconfig|confvars
+              m_var = re.search(
+                  r'InvalidOptionError:\s*([A-Z0-9_]+)(?:=|\s)[^\n]*can not be set by (mozconfig|confvars)',
+                  proc.stdout,
+              )
+              if m_var:
+                  var, origin = m_var.group(1), m_var.group(2)
+                  fixed = remove_var(mozconfig if origin == "mozconfig" else sutemi_sh, var)
+                  if fixed:
+                      continue
+
+              # Pattern 2: InvalidOptionError on optional ac_add_options flag
+              m_opt = re.search(
+                  r'(?:InvalidOptionError|Unknown option|Unrecognized option)[^\n]*?(--[a-z0-9-]+)',
+                  proc.stdout,
+                  re.I,
+              )
+              if m_opt and m_opt.group(1) in OPTIONAL_FLAGS:
+                  if remove_flag(mozconfig, m_opt.group(1)):
+                      continue
+
+              print(f"Pre-flight configure failed with unrecoverable error (exit {proc.returncode}).")
+              sys.exit(proc.returncode)
+
+          print("Pre-flight configure exceeded maximum auto-heal attempts.")
+          sys.exit(1)
+          '@
+          $cleanPreflightPy = ($preflightPy -split "`r?`n" | ForEach-Object { $_.TrimEnd() }) -join "`n"
+          $preflightScript = Join-Path $env:SCRATCH_DRIVE "preflight-configure.py"
+          [System.IO.File]::WriteAllText($preflightScript, $cleanPreflightPy + "`n", (New-Object System.Text.UTF8Encoding($false)))
 
           # Generate self-contained mozconfig using forward-slash Windows paths (safe for bash + Python)
           $objFwd = $env:OBJ_DIR -replace '\\', '/'
@@ -398,6 +539,7 @@ jobs:
           $env:SUTEMI_STATE = $env:MOZBUILD_STATE_PATH -replace '\\', '/'
           $env:SUTEMI_OBJ = $env:OBJ_DIR -replace '\\', '/'
           $env:SUTEMI_MOZCONFIG = $env:MOZCONFIG -replace '\\', '/'
+          $env:SUTEMI_PREFLIGHT = (Join-Path $env:SCRATCH_DRIVE "preflight-configure.py") -replace '\\', '/'
           $sccCmd = Get-Command sccache -ErrorAction SilentlyContinue
           if ($sccCmd) {
             $env:SUTEMI_SCCACHE_DIR_BIN = (Split-Path -Parent $sccCmd.Source) -replace '\\', '/'
@@ -433,6 +575,7 @@ jobs:
           echo "MOZ_OBJDIR=$MOZ_OBJDIR"
           cd "$SUTEMI_ENGINE"
           ./mach --no-interactive bootstrap --application-choice=browser
+          python3 "$SUTEMI_PREFLIGHT"
           ./mach build
           '@
           # Strip leading indentation added by YAML block scalar
