@@ -252,8 +252,11 @@ jobs:
           }
           Copy-Item -Path $unofficial -Destination $sutemiBrand -Recurse -Force
 
-          # Overlay SUTEMI branding metadata on top of complete Firefox branding skeleton
-          Copy-Item -Path "branding\sutemi\configure.sh" -Destination (Join-Path $sutemiBrand "configure.sh") -Force
+          # Overlay SUTEMI branding metadata on top of complete Firefox branding skeleton (LF line endings)
+          $cfgSrc = (Get-Content "branding\sutemi\configure.sh" -Raw) -replace "`r`n", "`n"
+          $cfgDest = Join-Path $sutemiBrand "configure.sh"
+          [System.IO.File]::WriteAllText($cfgDest, $cfgSrc, (New-Object System.Text.UTF8Encoding($false)))
+
           $ftlDest = Join-Path $sutemiBrand "locales\en-US\brand.ftl"
           New-Item -ItemType Directory -Force -Path (Split-Path -Parent $ftlDest) | Out-Null
           Copy-Item -Path "branding\sutemi\brand.ftl" -Destination $ftlDest -Force
@@ -267,6 +270,88 @@ jobs:
             }
           }
 
+          # In Firefox 140+/162.0.2, project flags like MOZ_APP_VENDOR (and potentially
+          # MOZ_APP_PROFILE / MOZ_APP_REMOTINGNAME / MOZ_APP_DISPLAYNAME) cannot be set
+          # in confvars/configure.sh. Apply them properly via imply_option() in browser/moz.configure
+          # and sanitize configure.sh against any implied-only flags found in the downloaded source tree.
+          $patchPy = @'
+          import os, pathlib, re
+
+          engine = pathlib.Path(os.environ["ENGINE_DIR"])
+          browser_cfg = engine / "browser" / "moz.configure"
+          toolkit_cfg = engine / "toolkit" / "moz.configure"
+          unofficial_sh = engine / "browser" / "branding" / "unofficial" / "configure.sh"
+          sutemi_sh = engine / "browser" / "branding" / "sutemi" / "configure.sh"
+
+          def read_text(p):
+              return p.read_text(encoding="utf-8") if p.exists() else ""
+
+          if unofficial_sh.exists():
+              print("=== Upstream unofficial/configure.sh ===")
+              print(read_text(unofficial_sh).strip())
+
+          b_text = read_text(browser_cfg)
+          t_text = read_text(toolkit_cfg)
+          combined_cfg = b_text + "\n" + t_text
+
+          # Collect all project_flag / implied-only flag names declared in browser/toolkit moz.configure
+          project_flags = set(re.findall(r'project_flag\(\s*(?:env\s*=\s*)?["\']([A-Z0-9_]+)["\']', combined_cfg))
+          implied_in_browser = set(re.findall(r'imply_option\(\s*["\']([A-Z0-9_]+)["\']', b_text))
+          implied_in_all = set(re.findall(r'imply_option\(\s*["\']([A-Z0-9_]+)["\']', combined_cfg))
+          restricted_flags = project_flags | implied_in_all
+
+          desired_implies = {
+              "MOZ_APP_VENDOR": "SUTEMI Project",
+              "MOZ_APP_PROFILE": "Sutemi",
+              "MOZ_APP_REMOTINGNAME": "sutemi",
+          }
+
+          modified = False
+          for key, val in desired_implies.items():
+              pat = re.compile(rf'(imply_option\(\s*["\']{key}["\']\s*,\s*)(["\'])[^"\']*\2')
+              if pat.search(b_text):
+                  b_text = pat.sub(rf'\1"{val}"', b_text)
+                  print(f'Updated imply_option("{key}", "{val}") in browser/moz.configure')
+                  modified = True
+              elif key in project_flags and key not in implied_in_browser:
+                  b_text += f'\nimply_option("{key}", "{val}")\n'
+                  print(f'Appended imply_option("{key}", "{val}") to browser/moz.configure')
+                  modified = True
+              elif key == "MOZ_APP_REMOTINGNAME" and key not in restricted_flags:
+                  sh_cur = read_text(sutemi_sh)
+                  if f"{key}=" not in sh_cur:
+                      sutemi_sh.write_text(sh_cur.rstrip() + f"\n{key}={val}\n", encoding="utf-8", newline="\n")
+                      print(f"Added {key}={val} to browser/branding/sutemi/configure.sh")
+
+          if modified and browser_cfg.exists():
+              browser_cfg.write_text(b_text, encoding="utf-8", newline="\n")
+
+          # Strip any assignment in sutemi configure.sh whose variable is a project_flag/implied flag
+          # (prevents InvalidOptionError: can not be set by confvars)
+          sh_lines = []
+          for line in read_text(sutemi_sh).splitlines():
+              m = re.match(r'^\s*([A-Z0-9_]+)=', line)
+              if m and m.group(1) in restricted_flags:
+                  print(f"Removed implied-only flag from configure.sh: {m.group(1)}")
+                  continue
+              sh_lines.append(line)
+          final_sh = "\n".join(sh_lines).rstrip() + "\n"
+          sutemi_sh.write_text(final_sh, encoding="utf-8", newline="\n")
+          print("=== Final browser/branding/sutemi/configure.sh ===")
+          print(final_sh.strip())
+
+          # Check mozconfig flags against downloaded Firefox source tree
+          mozconfig_path = pathlib.Path(os.environ["SUTEMI_MOZCONFIG_PATH"])
+          mc_text = read_text(mozconfig_path)
+          old_cfg = read_text(engine / "old-configure.in")
+          for opt in ["--with-app-name", "--with-app-basename", "--with-distribution-id"]:
+              if opt in mc_text and opt not in combined_cfg and opt not in old_cfg:
+                  print(f"Note: {opt} not found directly in browser/toolkit moz.configure or old-configure.in")
+          '@
+          $cleanPatchPy = ($patchPy -split "`r?`n" | ForEach-Object { $_.TrimEnd() }) -join "`n"
+          $patchScript = Join-Path $env:SCRATCH_DRIVE "patch-branding.py"
+          [System.IO.File]::WriteAllText($patchScript, $cleanPatchPy + "`n", (New-Object System.Text.UTF8Encoding($false)))
+
           # Generate self-contained mozconfig using forward-slash Windows paths (safe for bash + Python)
           $objFwd = $env:OBJ_DIR -replace '\\', '/'
           $mozconfigPath = Join-Path $env:SCRATCH_DRIVE "sutemi-mozconfig"
@@ -278,7 +363,13 @@ jobs:
           $merged += "mk_add_options MOZ_OBJDIR=$objFwd"
           $merged += $commonLines
           $merged += $winLines
-          Set-Content -Path $mozconfigPath -Value ($merged -join "`n") -Encoding ascii
+          [System.IO.File]::WriteAllText($mozconfigPath, ($merged -join "`n") + "`n", [System.Text.Encoding]::ASCII)
+
+          $env:SUTEMI_MOZCONFIG_PATH = $mozconfigPath
+          python $patchScript
+          if ($LASTEXITCODE -ne 0) {
+            throw "patch-branding.py failed with exit code $LASTEXITCODE"
+          }
 
           $mozconfigFwd = $mozconfigPath -replace '\\', '/'
           "MOZCONFIG=$mozconfigFwd" | Out-File -FilePath $env:GITHUB_ENV -Append
@@ -335,6 +426,7 @@ jobs:
           export MOZCONFIG="$SUTEMI_MOZCONFIG"
           export MOZBUILD_STATE_PATH="$SUTEMI_STATE"
           export MOZ_OBJDIR="$SUTEMI_OBJ"
+          export MACH_HIDE_DEV_DRIVE_SUGGESTION=1
           echo "=== Tool check ==="
           command -v git python3 cargo rustc sccache || true
           echo "MOZCONFIG=$MOZCONFIG"

@@ -242,6 +242,19 @@ if (fs.existsSync(buildWinPath)) {
   if (!wf.includes('defaultPref(') || !wf.includes('autoconfig.js')) {
     errors.push('.github/workflows/build-windows.yml: must package sutemi-defaults.js via AutoConfig defaultPref()');
   }
+  if (!wf.includes('imply_option') || !wf.includes('MOZ_APP_VENDOR')) {
+    errors.push('.github/workflows/build-windows.yml: must apply MOZ_APP_VENDOR via imply_option() in browser/moz.configure');
+  }
+}
+
+const brandCfgPath = path.resolve('branding/sutemi/configure.sh');
+if (fs.existsSync(brandCfgPath)) {
+  const brandCfg = fs.readFileSync(brandCfgPath, 'utf8');
+  for (const banned of ['MOZ_APP_VENDOR', 'MOZ_APP_PROFILE', 'MOZ_DISTRIBUTION_ID']) {
+    if (new RegExp(`^\\s*${banned}=`, 'm').test(brandCfg)) {
+      errors.push(`branding/sutemi/configure.sh: ${banned} must not be set in confvars/configure.sh (causes InvalidOptionError on Firefox 140+/162.0.2)`);
+    }
+  }
 }
 
 // Ensure installer Rust runtime avoids nested _backup anti-pattern and runtime unwrap/expect

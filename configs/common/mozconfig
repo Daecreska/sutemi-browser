@@ -14,6 +14,7 @@ ac_add_options --disable-updater
 ac_add_options --with-branding=browser/branding/sutemi
 ac_add_options --with-app-name=sutemi
 ac_add_options --with-app-basename=Sutemi
+ac_add_options --with-distribution-id=org.sutemi.browser
 
 # Telemetry, crash reporting, and health report strictly disabled at build time
 export MOZ_TELEMETRY_REPORTING=
