@@ -1,28 +1,72 @@
-// SUTEMI — Profile user.js (Stage 2 / v0.2 — verified target: Firefox 162.0.2)
-// Balanced privacy & responsiveness modeled on Betterfox (Fastfox / Securefox / Peskyfox)
-// with selective telemetry hardening, AI Kill Switch, and AMD Radeon iGPU / 13.9 GB RAM tuning.
+// SUTEMI — Profile user.js (v0.5 — verified target: Mozilla Firefox 162.0.2)
+// Default memory profile: "memory-saver" (Экономия ОЗУ) tuned for ~13.9 GB usable RAM
+// and 2.0 GB shared AMD Radeon Graphics VRAM on Windows 11 x64.
 //
-// Note: Do Not Track (`privacy.donottrackheader.enabled`) was removed in Firefox 135
-// and is intentionally NOT set here. Global Privacy Control (GPC) is used instead.
+// Explicitly omitted dead / removed / non-existent preferences:
+//   - privacy.donottrackheader.enabled (removed in Firefox 135; GPC is used instead)
+//   - browser.tabs.remote.warmup.enabled (removed in modern mozilla-central)
+//   - javascript.options.mem.high_water_mark (legacy; causes GC jank on heavy web apps)
 //
-// Drop into a Firefox/Zen dev profile via scripts/setup-dev-profile.ps1 (or .sh).
+// Drop into a Firefox/SUTEMI profile via scripts/setup-dev-profile.ps1 (or .sh).
 
 /****************************************************************************
- * SECTION: FASTFOX & MEMORY / AMD iGPU TUNING                              *
+ * SECTION: MEMORY SAVER PROFILE & AMD RADEON iGPU (2 GB SHARED VRAM)       *
  ****************************************************************************/
 user_pref("content.notify.interval", 100000);
-user_pref("gfx.canvas.accelerated.cache-size", 256); // Conservative for 2 GB shared iGPU VRAM
-user_pref("gfx.content.skia-font-cache-size", 20);
-user_pref("browser.cache.jsbc_compression_level", 3);
-user_pref("media.memory_cache_max_size", 65536);
-user_pref("media.cache_readahead_limit", 7200);
-user_pref("media.cache_resume_threshold", 3600);
-user_pref("media.hardware-video-decoding.enabled", true);
-user_pref("gfx.webrender.all", true);
-user_pref("image.mem.decode_bytes_at_a_time", 32768);
-user_pref("browser.sessionhistory.max_total_viewers", 4); // Balanced BFcache
+user_pref("dom.ipc.processPrelaunch.enabled", false);
+user_pref("dom.ipc.processPrelaunch.fission.number", 0);
+user_pref("dom.ipc.processCount", 2);
+user_pref("dom.ipc.processCount.webIsolated", 1);
+
 user_pref("browser.tabs.unloadOnLowMemory", true);
 user_pref("browser.tabs.min_inactive_duration_before_unload", 300000);
+user_pref("browser.low_commit_space_threshold_mb", 512);
+user_pref("browser.low_commit_space_threshold_percent", 10);
+user_pref("sutemi.memory.profile", "memory-saver");
+user_pref("sutemi.sleepingTabs.idleMinutes", 5);
+user_pref("sutemi.sleepingTabs.allowPinnedUnload", false);
+
+user_pref("browser.sessionstore.restore_on_demand", true);
+user_pref("browser.sessionstore.restore_pinned_tabs_on_demand", true);
+user_pref("browser.sessionstore.restore_hidden_tabs", false);
+user_pref("browser.sessionstore.max_tabs_undo", 5);
+user_pref("browser.sessionstore.max_windows_undo", 1);
+user_pref("browser.sessionstore.interval", 60000);
+
+user_pref("browser.sessionhistory.max_total_viewers", 0);
+user_pref("browser.sessionhistory.max_entries", 15);
+user_pref("browser.cache.memory.enable", true);
+user_pref("browser.cache.memory.capacity", 32768);
+user_pref("browser.cache.memory.max_entry_size", 2048);
+user_pref("browser.cache.disk.enable", true);
+user_pref("browser.cache.disk.capacity", 262144);
+user_pref("browser.cache.jsbc_compression_level", 3);
+
+user_pref("image.mem.discardable", true);
+user_pref("image.mem.decode_bytes_at_a_time", 32768);
+user_pref("image.mem.surfacecache.max_size_kb", 131072);
+user_pref("image.mem.surfacecache.min_expiration_ms", 30000);
+
+user_pref("media.memory_cache_max_size", 16384);
+user_pref("media.memory_caches_combined_limit_kb", 65536);
+user_pref("media.cache_readahead_limit", 120);
+user_pref("media.cache_resume_threshold", 60);
+user_pref("media.hardware-video-decoding.enabled", true);
+
+user_pref("gfx.canvas.accelerated.cache-size", 128);
+user_pref("gfx.content.skia-font-cache-size", 16);
+user_pref("gfx.webrender.all", true);
+
+user_pref("browser.pagethumbnails.capturing_disabled", true);
+user_pref("browser.urlbar.speculativeConnect.enabled", false);
+user_pref("browser.places.speculativeConnect.enabled", false);
+user_pref("network.dns.disablePrefetch", true);
+user_pref("network.dns.disablePrefetchFromHTTPS", true);
+user_pref("network.prefetch-next", false);
+user_pref("network.predictor.enabled", false);
+user_pref("network.predictor.enable-prefetch", false);
+user_pref("network.http.speculative-parallel-limit", 0);
+
 user_pref("network.http.max-connections", 1800);
 user_pref("network.http.max-persistent-connections-per-server", 10);
 user_pref("network.http.max-urgent-start-excessive-connections-per-host", 5);
@@ -30,20 +74,11 @@ user_pref("network.http.pacing.requests.enabled", false);
 user_pref("network.dnsCacheExpiration", 3600);
 user_pref("network.ssl_tokens_cache_capacity", 10240);
 
-// Disable speculative connections / prefetch (RAM + privacy)
-user_pref("network.dns.disablePrefetch", true);
-user_pref("network.dns.disablePrefetchFromHTTPS", true);
-user_pref("network.prefetch-next", false);
-user_pref("network.predictor.enabled", false);
-user_pref("network.predictor.enable-prefetch", false);
-user_pref("network.http.speculative-parallel-limit", 0);
-user_pref("browser.places.speculativeConnect.enabled", false);
-
 /****************************************************************************
  * SECTION: SECUREFOX (GPC, Query Stripping, Bounce Tracking, TLS, WebRTC)  *
  ****************************************************************************/
 user_pref("browser.contentblocking.category", "strict");
-user_pref("network.cookie.cookieBehavior", 5); // Total Cookie Protection (dFPI)
+user_pref("network.cookie.cookieBehavior", 5);
 user_pref("privacy.bounceTrackingProtection.mode", 1);
 user_pref("privacy.partition.network_state.ocsp_cache", true);
 user_pref("privacy.query_stripping.enabled", true);
@@ -53,9 +88,19 @@ user_pref("privacy.trackingprotection.enabled", true);
 user_pref("privacy.trackingprotection.socialtracking.enabled", true);
 user_pref("privacy.trackingprotection.cryptomining.enabled", true);
 user_pref("privacy.trackingprotection.fingerprinting.enabled", true);
-user_pref("privacy.spoof_english", 0); // Keep RU/local UI; user can raise to 2 in Settings
 
-// Referer hygiene (cross-origin trimmed without breaking normal logins)
+// Keep Russian locale intact (no en-US spoof by default)
+user_pref("intl.accept_languages", "ru-RU,ru,en-US,en");
+user_pref("privacy.spoof_english", 0);
+
+// Balanced FPP instead of aggressive RFP so dark mode, timezone & Google layout work cleanly
+user_pref("privacy.resistFingerprinting", false);
+user_pref("privacy.resistFingerprinting.pbMode", false);
+user_pref("privacy.fingerprintingProtection", true);
+user_pref("privacy.fingerprintingProtection.pbmode", true);
+user_pref("privacy.fingerprintingProtection.overrides", "+AllTargets,-CSSPrefersColorScheme,-FrameRate,-JSDateTimeUTC,-CanvasRandomization");
+
+// Referer hygiene (origin only — safe for Google thumbnails/fonts)
 user_pref("network.http.referer.XOriginTrimmingPolicy", 2);
 
 // HTTPS-Only & strict TLS checks
@@ -66,7 +111,7 @@ user_pref("browser.xul.error_pages.expert_bad_cert", true);
 user_pref("security.tls.enable_0rtt_data", false);
 user_pref("security.OCSP.require", false);
 
-// DNS over HTTPS — system DNS by default; user opts into Quad9/Mullvad/Cloudflare/Custom
+// DNS over HTTPS — system DNS by default; opt-in via Settings
 user_pref("network.trr.mode", 0);
 
 // Passwords & autofill hygiene
@@ -76,7 +121,7 @@ user_pref("network.auth.subresource-http-auth-allow", 1);
 user_pref("extensions.formautofill.addresses.enabled", false);
 user_pref("extensions.formautofill.creditCards.enabled", false);
 
-// Global permissions & Push notifications (no Google FCM in Firefox)
+// Global permissions & Push notifications
 user_pref("dom.push.enabled", false);
 user_pref("media.autoplay.default", 5);
 user_pref("permissions.default.geo", 2);
@@ -91,14 +136,14 @@ user_pref("browser.download.useDownloadDir", false);
 user_pref("browser.download.always_ask_before_handling_new_types", true);
 user_pref("browser.download.manager.addToRecentDocs", false);
 
-// History retention baseline (max_pages; 30/90/180-day age pruning needs Stage 2 JS module)
-user_pref("places.history.expiration.max_pages", 40000);
+// History retention baseline
+user_pref("places.history.expiration.max_pages", 30000);
 
-// WebRTC IP leak protection (mode: default route / no local host exposure)
+// WebRTC IP leak protection
 user_pref("media.peerconnection.ice.proxy_only_if_behind_proxy", true);
 user_pref("media.peerconnection.ice.default_address_only", true);
 
-// Native Containers enabled (Google / Работа / Игры / Аниме / Покупки presets)
+// Native Multi-Account Containers (includes ephemeral AI container)
 user_pref("privacy.userContext.enabled", true);
 user_pref("privacy.userContext.ui.enabled", true);
 
@@ -129,6 +174,23 @@ user_pref("browser.ml.pageAssist.enabled", false);
 user_pref("browser.ml.smartAssist.enabled", false);
 user_pref("browser.urlbar.quicksuggest.mlEnabled", false);
 user_pref("pdfjs.enableAltText", false);
+
+// SUTEMI Google Search & AI Mode defaults
+user_pref("browser.search.suggest.enabled", true);
+user_pref("browser.urlbar.suggest.searches", true);
+user_pref("browser.urlbar.showSearchSuggestionsFirst", true);
+user_pref("browser.search.separatePrivateDefault", false);
+user_pref("sutemi.google.search.lang", "ru");
+user_pref("sutemi.google.search.stripPartnerParams", true);
+user_pref("sutemi.google.search.upgradeTbmIschToUdm2", true);
+user_pref("sutemi.google.search.webcompatUa", false);
+user_pref("sutemi.aiMode.source", "google-ai-mode");
+user_pref("sutemi.aiMode.noHistory", true);
+user_pref("sutemi.aiMode.isolateGoogleAccount", true);
+user_pref("sutemi.aiMode.clearOnTabClose", true);
+user_pref("sutemi.aiMode.interceptManualUdm50", true);
+user_pref("sutemi.aiMode.localEndpoint", "http://127.0.0.1:11434");
+user_pref("sutemi.aiMode.allowRemoteHttps", false);
 
 /****************************************************************************
  * SECTION: TELEMETRY, STUDIES, POCKET & BACKGROUND NOISE                   *
@@ -161,9 +223,13 @@ user_pref("browser.newtabpage.activity-stream.feeds.telemetry", false);
 user_pref("browser.newtabpage.activity-stream.telemetry", false);
 user_pref("browser.newtabpage.activity-stream.default.sites", "");
 
-// Pocket, sponsored tiles, Firefox Suggest promos
+// Pocket, sponsored tiles, Firefox Suggest promos, unused feeds
 user_pref("extensions.pocket.enabled", false);
 user_pref("browser.newtabpage.activity-stream.feeds.section.topstories", false);
+user_pref("browser.newtabpage.activity-stream.feeds.section.highlights", false);
+user_pref("browser.newtabpage.activity-stream.feeds.system.topsites", false);
+user_pref("browser.newtabpage.activity-stream.feeds.system.topstories", false);
+user_pref("browser.newtabpage.activity-stream.feeds.topsites", false);
 user_pref("browser.newtabpage.activity-stream.feeds.snippets", false);
 user_pref("browser.newtabpage.activity-stream.showSponsored", false);
 user_pref("browser.newtabpage.activity-stream.showSponsoredTopSites", false);
@@ -179,16 +245,14 @@ user_pref("browser.urlbar.pocket.featureGate", false);
 user_pref("browser.urlbar.weather.featureGate", false);
 
 /****************************************************************************
- * SECTION: PESKYFOX & SUTEMI UI ENABLEMENT                                 *
+ * SECTION: PESKYFOX & SUTEMI DARK UI ENABLEMENT                            *
  ****************************************************************************/
 user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
 user_pref("svg.context-properties.content.enabled", true);
 user_pref("layout.css.color-mix.enabled", true);
-// Local New Tab note: Firefox removed `browser.newtab.url`. For quick dev-profile
-// testing, pass the `file:///.../sutemi-newtab/index.html` URL returned by
-// `scripts/setup-dev-profile.ps1` (or set it as `browser.startup.homepage` manually).
 user_pref("ui.systemUsesDarkTheme", 1);
 user_pref("layout.css.prefers-color-scheme.content-override", 0);
+user_pref("browser.display.background_color.dark", "#0b0d11");
 user_pref("browser.aboutConfig.showWarning", false);
 user_pref("browser.tabs.firefox-view", false);
 user_pref("browser.privatebrowsing.vpnpromourl", "");
@@ -201,8 +265,3 @@ user_pref("full-screen-api.transition-duration.enter", "0 0");
 user_pref("full-screen-api.transition-duration.leave", "0 0");
 user_pref("full-screen-api.warning.timeout", 0);
 user_pref("browser.compactmode.show", true);
-
-// Optional strict fingerprinting toggle (kept OFF by default to preserve dark theme / TZ / WebGL)
-user_pref("privacy.resistFingerprinting", false);
-user_pref("privacy.fingerprintingProtection", true);
-user_pref("privacy.fingerprintingProtection.overrides", "+AllTargets,-CSSPrefersColorScheme,-FrameRate,-JSDateTimeUTC");

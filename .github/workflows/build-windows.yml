@@ -43,6 +43,7 @@ jobs:
         shell: pwsh
         run: |
           node scripts/verify-repo.mjs
+          node --test browser/shared/search-ai.test.mjs
           node --test browser/newtab/core.test.mjs
           node --test browser/shared/state.test.mjs
           node --test browser/settings/model.test.mjs
@@ -635,10 +636,11 @@ jobs:
           $cfgBody = $rawDefaults -replace '(?m)^pref\(', 'defaultPref('
           Set-Content -Path (Join-Path $binDir "sutemi.cfg") -Value ("// SUTEMI default preferences (AutoConfig, unlocked)`n" + $cfgBody) -Encoding utf8
 
-          # Bundle offline Sutemi UI assets (zero external CDNs)
-          New-Item -ItemType Directory -Force -Path "$binDir\sutemi-ui\chrome", "$binDir\sutemi-ui\shared", "$binDir\sutemi-ui\newtab", "$binDir\sutemi-ui\settings", "$binDir\sutemi-ui\updates", "$binDir\sutemi-ui\configs\updates" | Out-Null
+          # Bundle offline Sutemi UI assets & privileged ES modules (zero external CDNs)
+          New-Item -ItemType Directory -Force -Path "$binDir\sutemi-ui\chrome", "$binDir\sutemi-ui\shared", "$binDir\sutemi-ui\modules", "$binDir\sutemi-ui\newtab", "$binDir\sutemi-ui\settings", "$binDir\sutemi-ui\updates", "$binDir\sutemi-ui\configs\updates" | Out-Null
           Copy-Item -Path "browser\chrome\*" -Destination "$binDir\sutemi-ui\chrome" -Recurse -Force
           Copy-Item -Path "browser\shared\*" -Destination "$binDir\sutemi-ui\shared" -Recurse -Force
+          Copy-Item -Path "browser\modules\*" -Destination "$binDir\sutemi-ui\modules" -Recurse -Force
           Copy-Item -Path "browser\newtab\*" -Destination "$binDir\sutemi-ui\newtab" -Recurse -Force
           Copy-Item -Path "browser\settings\*" -Destination "$binDir\sutemi-ui\settings" -Recurse -Force
           Copy-Item -Path "browser\updates\*" -Destination "$binDir\sutemi-ui\updates" -Recurse -Force

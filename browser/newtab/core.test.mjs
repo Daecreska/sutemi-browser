@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  DEFAULT_PREFS,
   DEFAULT_QUICK_LINKS,
   addQuickLink,
   formatClock,
@@ -31,13 +32,38 @@ test('looksLikeUrl differentiates URLs from search queries', () => {
   assert.equal(looksLikeUrl('аниме обои'), false);
 });
 
-test('resolveOmniboxTarget routes URLs directly and encodes searches', () => {
+test('resolveOmniboxTarget routes URLs directly and builds clean Google/Yandex/custom searches', () => {
+  assert.equal(DEFAULT_PREFS.engineId, 'google');
   assert.equal(resolveOmniboxTarget('github.com', 'duckduckgo'), 'https://github.com/');
+
+  const gAll = resolveOmniboxTarget('котики', 'google', { mode: 'all', lang: 'ru' });
+  assert.equal(gAll, `https://www.google.com/search?q=${encodeURIComponent('котики')}&hl=ru`);
+  assert.ok(!gAll.includes('client=firefox'));
+  assert.ok(!gAll.includes('channel='));
+
+  const gImages = resolveOmniboxTarget('аниме обои', 'google', { mode: 'images', lang: 'ru' });
+  assert.equal(gImages, `https://www.google.com/search?q=${encodeURIComponent('аниме обои')}&udm=2&hl=ru`);
+  assert.ok(!gImages.includes('tbm=isch'));
+
+  const gVideos = resolveOmniboxTarget('rust tutorial', 'google', { mode: 'videos', lang: 'en' });
+  assert.equal(gVideos, `https://www.google.com/search?q=${encodeURIComponent('rust tutorial')}&udm=7&hl=en`);
+
+  const gAi = resolveOmniboxTarget('как работает gc', 'google', { mode: 'ai', lang: 'ru' });
+  assert.equal(gAi, `https://www.google.com/search?q=${encodeURIComponent('как работает gc')}&udm=50&hl=ru`);
+
   assert.equal(
     resolveOmniboxTarget('установка firefox', 'brave'),
     `https://search.brave.com/search?q=${encodeURIComponent('установка firefox')}`,
   );
-  assert.equal(resolveOmniboxTarget('   ', 'duckduckgo'), null);
+  assert.equal(
+    resolveOmniboxTarget('погода', 'yandex'),
+    `https://yandex.ru/search/?text=${encodeURIComponent('погода')}`,
+  );
+  assert.equal(
+    resolveOmniboxTarget('sutemi', 'custom', { customTemplate: 'https://searx.local/search?q={query}' }),
+    'https://searx.local/search?q=sutemi',
+  );
+  assert.equal(resolveOmniboxTarget('   ', 'google'), null);
 });
 
 test('quick links CRUD and reorder work immutably with validation', () => {
@@ -85,10 +111,16 @@ test('sanitizeQuickLinks and mergePrefs guard against corrupted localStorage dat
 
   const prefs = mergePrefs({
     engineId: 'nonexistent',
+    searchMode: 'invalid-mode',
+    googleLang: 'xx',
+    customEngineUrl: 'javascript:alert(1)',
     showMascot: false,
     customMascotDataUrl: 'javascript:alert(1)',
   });
-  assert.equal(prefs.engineId, 'duckduckgo');
+  assert.equal(prefs.engineId, 'google');
+  assert.equal(prefs.searchMode, 'all');
+  assert.equal(prefs.googleLang, 'ru');
+  assert.equal(prefs.customEngineUrl, '');
   assert.equal(prefs.showMascot, false);
   assert.equal(prefs.customMascotDataUrl, null);
 });

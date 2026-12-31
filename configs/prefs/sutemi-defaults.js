@@ -1,20 +1,64 @@
-/* SUTEMI — Compile-time default preferences (defaults/pref/sutemi-defaults.js)
+/* SUTEMI — Compile-time / AutoConfig default preferences (defaults/pref/sutemi-defaults.js)
  * Verified target: Mozilla Firefox 162.0.2 (MPL-2.0)
- * Applies Privacy by Default, AI Kill Switch, and balanced RAM/AMD Radeon iGPU tuning.
- * Dead preferences (e.g. privacy.donottrackheader.enabled, removed in Firefox 135) are omitted.
+ * Default memory profile: "memory-saver" (Экономия ОЗУ) tuned for ~13.9 GB usable RAM
+ * and 2.0 GB shared AMD Radeon Graphics VRAM on Windows 11 x64.
+ *
+ * Explicitly omitted dead / removed / non-existent preferences:
+ *   - privacy.donottrackheader.enabled (removed in Firefox 135; replaced by GPC)
+ *   - browser.tabs.remote.warmup.enabled (removed in modern mozilla-central)
+ *   - javascript.options.mem.high_water_mark (legacy; causes GC jank on heavy web apps)
+ *   - browser.newtab.url (ignored by modern Firefox; handled via browser/newtab/ patch)
+ *
+ * Packaged via AutoConfig defaultPref() in build-windows.yml so every setting stays
+ * user-overridable and never resets choices on restart.
  */
 
-// Enable userChrome.css / userContent.css for unified Dark Monochrome chrome
+// ---------------------------------------------------------------------------
+// 1. SUTEMI Chrome & Dark Theme Sync (fixes white Google / dark flash issues)
+// ---------------------------------------------------------------------------
 pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
 pref("svg.context-properties.content.enabled", true);
 pref("layout.css.color-mix.enabled", true);
 
-// Homepage / New Tab integration note:
-// Firefox ignores legacy `browser.newtab.url`. In the compiled fork, browser/newtab/
-// is integrated via patch `0005-sutemi-newtab-entry`. For dev-profile testing, open
-// `file:///.../sutemi-newtab/index.html` or set `browser.startup.homepage`.
+// Synchronize chrome & website prefers-color-scheme with SUTEMI dark themes:
+// 0 = prefer dark, 1 = prefer light, 2 = follow system, 3 = follow browser toolbar
+pref("ui.systemUsesDarkTheme", 1);
+pref("layout.css.prefers-color-scheme.content-override", 0);
 
-// Disable all Mozilla telemetry, studies, experiments, and health reporting
+// Dark fallback canvas background to avoid blinding white flash before CSS paints.
+// Does NOT invert websites that explicitly specify light backgrounds.
+pref("browser.display.background_color.dark", "#0b0d11");
+
+// Vertical tabs readiness
+pref("sidebar.revamp", true);
+
+// ---------------------------------------------------------------------------
+// 2. Language & Google Search Compatibility (Russian default, no en-US spoof)
+// ---------------------------------------------------------------------------
+pref("intl.accept_languages", "ru-RU,ru,en-US,en");
+pref("privacy.spoof_english", 0); // 0 = keep user language; 2 = opt-in spoof en-US
+
+// Keep clean search suggestions enabled without Mozilla partner URL parameters
+pref("browser.search.suggest.enabled", true);
+pref("browser.urlbar.suggest.searches", true);
+pref("browser.urlbar.showSearchSuggestionsFirst", true);
+pref("browser.search.separatePrivateDefault", false);
+
+// ---------------------------------------------------------------------------
+// 3. Fingerprinting Protection (NO aggressive RFP by default!)
+// ---------------------------------------------------------------------------
+// Aggressive ResistFingerprinting (RFP) forces prefers-color-scheme: light,
+// alters DPR/timezone/Canvas/WebGL, and causes Google to serve legacy light layouts.
+// Keep RFP OFF by default; use modular FPP with targeted overrides instead.
+pref("privacy.resistFingerprinting", false);
+pref("privacy.resistFingerprinting.pbMode", false);
+pref("privacy.fingerprintingProtection", true);
+pref("privacy.fingerprintingProtection.pbmode", true);
+pref("privacy.fingerprintingProtection.overrides", "+AllTargets,-CSSPrefersColorScheme,-FrameRate,-JSDateTimeUTC,-CanvasRandomization");
+
+// ---------------------------------------------------------------------------
+// 4. Disable all Mozilla telemetry, studies, experiments, and health reporting
+// ---------------------------------------------------------------------------
 pref("datareporting.policy.dataSubmissionEnabled", false);
 pref("datareporting.healthreport.uploadEnabled", false);
 pref("toolkit.telemetry.unified", false);
@@ -39,21 +83,35 @@ pref("breakpad.reportURL", "");
 pref("browser.tabs.crashReporting.sendReport", false);
 pref("browser.crashReports.unsubmittedCheck.autoSubmit2", false);
 
-// Disable Pocket, sponsored tiles, tips, and recommendations
+// ---------------------------------------------------------------------------
+// 5. Disable Pocket, sponsored tiles, tips, and unused Activity Stream feeds
+// ---------------------------------------------------------------------------
 pref("extensions.pocket.enabled", false);
 pref("browser.newtabpage.activity-stream.feeds.section.topstories", false);
+pref("browser.newtabpage.activity-stream.feeds.section.highlights", false);
+pref("browser.newtabpage.activity-stream.feeds.system.topsites", false);
+pref("browser.newtabpage.activity-stream.feeds.system.topstories", false);
+pref("browser.newtabpage.activity-stream.feeds.topsites", false);
 pref("browser.newtabpage.activity-stream.feeds.snippets", false);
 pref("browser.newtabpage.activity-stream.showSponsored", false);
 pref("browser.newtabpage.activity-stream.showSponsoredTopSites", false);
 pref("browser.newtabpage.activity-stream.section.highlights.includePocket", false);
 pref("browser.newtabpage.activity-stream.discoverystream.enabled", false);
+pref("browser.newtabpage.activity-stream.default.sites", "");
 pref("browser.discovery.enabled", false);
 pref("browser.urlbar.suggest.quicksuggest.nonsponsored", false);
 pref("browser.urlbar.suggest.quicksuggest.sponsored", false);
 pref("browser.urlbar.trending.featureGate", false);
+pref("browser.urlbar.addons.featureGate", false);
+pref("browser.urlbar.mdn.featureGate", false);
+pref("browser.urlbar.pocket.featureGate", false);
+pref("browser.urlbar.weather.featureGate", false);
 
-// AI Controls (Firefox 162.0.2) — OFF by default ("blocked"), NOT locked.
-// Users can re-enable any feature from SUTEMI Settings or Firefox AI Controls.
+// ---------------------------------------------------------------------------
+// 6. AI Controls (Firefox 162.0.2) — OFF by default ("blocked"), NOT locked.
+// ---------------------------------------------------------------------------
+// Prevents Firefox from downloading multi-GB ML models or allocating RAM
+// until the user explicitly enables an AI toggle in SUTEMI Settings.
 pref("browser.ai.control.default", "blocked");
 pref("browser.ai.control.sidebarChatbot", "blocked");
 pref("browser.ai.control.linkPreviewKeyPoints", "blocked");
@@ -79,33 +137,47 @@ pref("browser.ml.smartAssist.enabled", false);
 pref("browser.urlbar.quicksuggest.mlEnabled", false);
 pref("pdfjs.enableAltText", false);
 
-// Privacy & Security (GPC instead of removed Do Not Track)
+// ---------------------------------------------------------------------------
+// 7. SUTEMI Custom AI Mode & Google Search Defaults (read by SutemiSearchAi.sys.mjs)
+// ---------------------------------------------------------------------------
+pref("sutemi.google.search.lang", "ru");
+pref("sutemi.google.search.stripPartnerParams", true);
+pref("sutemi.google.search.upgradeTbmIschToUdm2", true);
+pref("sutemi.google.search.webcompatUa", false); // Strictly opt-in *.google.*/search* only
+pref("sutemi.aiMode.source", "google-ai-mode"); // "google-ai-mode" | "local-ollama" | "off"
+pref("sutemi.aiMode.noHistory", true);
+pref("sutemi.aiMode.isolateGoogleAccount", true);
+pref("sutemi.aiMode.clearOnTabClose", true);
+pref("sutemi.aiMode.interceptManualUdm50", true);
+pref("sutemi.aiMode.localEndpoint", "http://127.0.0.1:11434");
+pref("sutemi.aiMode.allowRemoteHttps", false);
+
+// ---------------------------------------------------------------------------
+// 8. Privacy & Security (GPC instead of removed Do Not Track)
+// ---------------------------------------------------------------------------
 pref("privacy.globalprivacycontrol.enabled", true);
 pref("dom.security.https_only_mode", true);
 pref("dom.security.https_only_mode_ever_enabled", true);
 pref("browser.contentblocking.category", "strict");
 pref("network.cookie.cookieBehavior", 5); // Total Cookie Protection (dFPI)
-pref("privacy.bounceTrackingProtection.mode", 1); // Purge bounce-tracker state
+pref("privacy.bounceTrackingProtection.mode", 1);
 pref("privacy.query_stripping.enabled", true);
 pref("privacy.query_stripping.enabled.pbmode", true);
-pref("network.http.referer.XOriginTrimmingPolicy", 2);
-pref("network.trr.mode", 0); // System DNS by default — transparent DoH opt-in
+pref("network.http.referer.XOriginTrimmingPolicy", 2); // Origin only (safe for Google thumbs/fonts)
+pref("network.trr.mode", 0); // System DNS by default; opt-in DoH in Settings
 pref("privacy.trackingprotection.enabled", true);
 pref("privacy.trackingprotection.socialtracking.enabled", true);
 pref("privacy.trackingprotection.cryptomining.enabled", true);
 pref("privacy.trackingprotection.fingerprinting.enabled", true);
 
-// WebRTC IP leak protection (keep calls working while limiting local host leak)
+// WebRTC IP leak protection (keeps calls working while hiding local host IP)
 pref("media.peerconnection.ice.default_address_only", true);
 pref("media.peerconnection.ice.proxy_only_if_behind_proxy", true);
 
-// Language anti-fingerprinting (0 = keep user language; 2 = spoof en-US)
-pref("privacy.spoof_english", 0);
-
-// Push notifications disabled by default (Firefox uses Mozilla Autopush, NOT Google FCM)
+// Push notifications disabled by default (Firefox uses Mozilla Autopush, not Google FCM)
 pref("dom.push.enabled", false);
 
-// Firefox Multi-Account Containers enabled natively
+// Native Multi-Account Containers (required for isolated AI container)
 pref("privacy.userContext.enabled", true);
 pref("privacy.userContext.ui.enabled", true);
 
@@ -121,21 +193,63 @@ pref("browser.download.useDownloadDir", false);
 pref("browser.download.always_ask_before_handling_new_types", true);
 pref("browser.download.manager.addToRecentDocs", false);
 
-// History retention baseline (page-count limit; 30/90/180-day age purge requires Stage 2 JS module)
-pref("places.history.expiration.max_pages", 40000);
+// History retention baseline
+pref("places.history.expiration.max_pages", 30000);
 
-// Performance & Memory Saver (tuned for ~13.9 GB usable RAM + AMD Radeon iGPU)
+// ---------------------------------------------------------------------------
+// 9. Memory Saver Profile (default: "memory-saver" — 13.9 GB RAM + 2 GB AMD iGPU)
+// ---------------------------------------------------------------------------
+// Process limits & no idle pre-launched content processes (saves ~50-120 MB on cold start)
+pref("dom.ipc.processPrelaunch.enabled", false);
+pref("dom.ipc.processPrelaunch.fission.number", 0);
+pref("dom.ipc.processCount", 2);
+pref("dom.ipc.processCount.webIsolated", 1);
+
+// Native Tab Unloader + Sleeping Tabs timer (SutemiSleepingTabs.sys.mjs)
 pref("browser.tabs.unloadOnLowMemory", true);
-pref("browser.tabs.min_inactive_duration_before_unload", 300000); // 5 min balanced
-pref("browser.sessionhistory.max_total_viewers", 4); // Balanced BFcache
+pref("browser.tabs.min_inactive_duration_before_unload", 300000); // 5 min idle
+pref("browser.low_commit_space_threshold_mb", 512);
+pref("browser.low_commit_space_threshold_percent", 10);
+pref("sutemi.memory.profile", "memory-saver");
+pref("sutemi.sleepingTabs.idleMinutes", 5);
+pref("sutemi.sleepingTabs.allowPinnedUnload", false);
+
+// Lazy session restore (never loads all tabs into RAM on launch)
+pref("browser.sessionstore.restore_on_demand", true);
+pref("browser.sessionstore.restore_pinned_tabs_on_demand", true);
+pref("browser.sessionstore.restore_hidden_tabs", false);
+pref("browser.sessionstore.max_tabs_undo", 5);
+pref("browser.sessionstore.max_windows_undo", 1);
+pref("browser.sessionstore.interval", 60000);
+
+// Hard caps on BFcache, RAM cache, disk cache, decoded images & media buffers
+pref("browser.sessionhistory.max_total_viewers", 0); // Do not retain full DOM trees in RAM
+pref("browser.sessionhistory.max_entries", 15);
+pref("browser.cache.memory.enable", true);
+pref("browser.cache.memory.capacity", 32768); // 32 MB cap (replaces unbounded -1)
+pref("browser.cache.memory.max_entry_size", 2048); // 2 MB per entry
+pref("browser.cache.disk.enable", true);
+pref("browser.cache.disk.capacity", 262144); // 256 MB SSD cap
+pref("image.mem.discardable", true);
+pref("image.mem.decode_bytes_at_a_time", 32768);
+pref("image.mem.surfacecache.max_size_kb", 131072); // 128 MB decoded image surface cap
+pref("image.mem.surfacecache.min_expiration_ms", 30000); // 30 s
+pref("media.memory_cache_max_size", 16384); // 16 MB per media stream buffer
+pref("media.memory_caches_combined_limit_kb", 65536); // 64 MB combined media cache cap
+
+// AMD Radeon shared 2 GB VRAM tuning (keep HW video decode ON to save CPU + RAM)
+pref("gfx.canvas.accelerated.cache-size", 128);
+pref("gfx.content.skia-font-cache-size", 16);
+pref("media.hardware-video-decoding.enabled", true);
+pref("gfx.webrender.all", true);
+
+// Disable speculative network prefetch & hidden page thumbnail capture
+pref("browser.pagethumbnails.capturing_disabled", true);
+pref("browser.urlbar.speculativeConnect.enabled", false);
+pref("browser.places.speculativeConnect.enabled", false);
 pref("network.dns.disablePrefetch", true);
 pref("network.dns.disablePrefetchFromHTTPS", true);
 pref("network.prefetch-next", false);
+pref("network.predictor.enabled", false);
+pref("network.predictor.enable-prefetch", false);
 pref("network.http.speculative-parallel-limit", 0);
-pref("media.hardware-video-decoding.enabled", true); // AMD Radeon iGPU hardware decode
-pref("gfx.webrender.all", true);
-
-// Theme & vertical tabs readiness
-pref("ui.systemUsesDarkTheme", 1);
-pref("layout.css.prefers-color-scheme.content-override", 0);
-pref("sidebar.revamp", true);

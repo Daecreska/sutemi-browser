@@ -1,16 +1,54 @@
 /**
  * SUTEMI Installer UI (Tauri 2 / WebView2).
- * Safely detects Tauri IPC when packaged; shows honest preview notice in a regular browser.
+ * Dynamically resolves Tauri IPC on every action so injection timing never forces
+ * an accidental browser preview fallback inside sutemi-setup.exe.
  */
 
-const tauri = window.__TAURI__;
-const invoke = tauri?.core?.invoke ?? window.__TAURI_INTERNALS__?.invoke ?? null;
-const hasTauri = typeof invoke === 'function';
-const listen = tauri?.event?.listen ?? null;
+function resolveTauriIpc() {
+  const tauri = window.__TAURI__ ?? null;
+  const invoke = tauri?.core?.invoke ?? window.__TAURI_INTERNALS__?.invoke ?? null;
+  const listen = tauri?.event?.listen ?? null;
+  const getCurrentWindow = tauri?.window?.getCurrentWindow ?? null;
+  return {
+    tauri,
+    invoke: typeof invoke === 'function' ? invoke : null,
+    listen: typeof listen === 'function' ? listen : null,
+    getCurrentWindow: typeof getCurrentWindow === 'function' ? getCurrentWindow : null,
+    hasTauri: typeof invoke === 'function',
+  };
+}
+
+let progressListenerBound = false;
+
+function bindProgressListener() {
+  if (progressListenerBound) return;
+  const { listen } = resolveTauriIpc();
+  if (!listen) return;
+  progressListenerBound = true;
+  listen('install-progress', (event) => {
+    const p = event.payload;
+    setProgress(p.percent, p.stage);
+    if (p.error) {
+      progressTitle.textContent = 'Ошибка установки';
+      progressError.textContent = p.error;
+      progressError.hidden = false;
+      retryBtn.hidden = false;
+      cancelBtn.hidden = true;
+    } else if (p.cancelled) {
+      progressTitle.textContent = 'Установка отменена';
+      retryBtn.hidden = false;
+      cancelBtn.hidden = true;
+    } else if (p.done) {
+      completePathEl.textContent = `Установлено в: ${installDirInput.value.trim()}`;
+      showScreen('complete');
+    }
+  });
+}
 
 function closeWindow() {
   try {
-    const win = tauri?.window?.getCurrentWindow?.();
+    const { getCurrentWindow } = resolveTauriIpc();
+    const win = getCurrentWindow?.();
     if (win && typeof win.close === 'function') {
       win.close();
       return;
@@ -66,7 +104,9 @@ function setProgress(pct, stage) {
 }
 
 async function initPaths() {
-  if (!hasTauri) {
+  bindProgressListener();
+  const { hasTauri, invoke } = resolveTauriIpc();
+  if (!hasTauri || !invoke) {
     installDirInput.value = 'C:\\Users\\User\\AppData\\Local\\Programs\\Sutemi';
     spaceInfoEl.textContent = 'Режим предпросмотра UI: реальная установка работает в сборке Tauri 2 на Windows 11 (~650 МБ).';
     return;
@@ -96,7 +136,10 @@ document.getElementById('in-art-file').addEventListener('change', (e) => {
   reader.readAsDataURL(file);
 });
 
-document.getElementById('btn-to-options').addEventListener('click', () => showScreen('options'));
+document.getElementById('btn-to-options').addEventListener('click', () => {
+  initPaths();
+  showScreen('options');
+});
 document.getElementById('btn-back-welcome').addEventListener('click', () => showScreen('welcome'));
 document.getElementById('btn-open-uninstall').addEventListener('click', () => showScreen('uninstall'));
 document.getElementById('btn-uninstall-back').addEventListener('click', () => showScreen('welcome'));
@@ -119,7 +162,9 @@ document.getElementById('btn-start-install').addEventListener('click', async () 
   setProgress(0, 'Инициализация…');
   showScreen('progress');
 
-  if (!hasTauri) {
+  bindProgressListener();
+  const { hasTauri, invoke } = resolveTauriIpc();
+  if (!hasTauri || !invoke) {
     progressError.textContent = 'Установка недоступна в браузерном предпросмотре. Запустите sutemi-setup.exe на Windows 10/11.';
     progressError.hidden = false;
     retryBtn.hidden = false;
@@ -145,14 +190,16 @@ document.getElementById('btn-start-install').addEventListener('click', async () 
 });
 
 cancelBtn.addEventListener('click', async () => {
-  if (hasTauri) {
+  const { hasTauri, invoke } = resolveTauriIpc();
+  if (hasTauri && invoke) {
     await invoke('cancel_install');
   }
   progressStage.textContent = 'Отмена установки…';
 });
 
 document.getElementById('btn-launch-sutemi').addEventListener('click', async () => {
-  if (!hasTauri) return;
+  const { hasTauri, invoke } = resolveTauriIpc();
+  if (!hasTauri || !invoke) return;
   try {
     await invoke('launch_sutemi', { installDir: installDirInput.value.trim() });
     closeWindow();
@@ -164,7 +211,8 @@ document.getElementById('btn-launch-sutemi').addEventListener('click', async () 
 document.getElementById('btn-close-installer').addEventListener('click', () => closeWindow());
 
 document.getElementById('btn-confirm-uninstall').addEventListener('click', async () => {
-  if (!hasTauri) {
+  const { hasTauri, invoke } = resolveTauriIpc();
+  if (!hasTauri || !invoke) {
     uninstallStatus.textContent = 'Удаление работает только внутри sutemi-setup.exe на Windows.';
     uninstallStatus.hidden = false;
     return;
@@ -182,25 +230,8 @@ document.getElementById('btn-confirm-uninstall').addEventListener('click', async
   }
 });
 
-if (listen) {
-  listen('install-progress', (event) => {
-    const p = event.payload;
-    setProgress(p.percent, p.stage);
-    if (p.error) {
-      progressTitle.textContent = 'Ошибка установки';
-      progressError.textContent = p.error;
-      progressError.hidden = false;
-      retryBtn.hidden = false;
-      cancelBtn.hidden = true;
-    } else if (p.cancelled) {
-      progressTitle.textContent = 'Установка отменена';
-      retryBtn.hidden = false;
-      cancelBtn.hidden = true;
-    } else if (p.done) {
-      completePathEl.textContent = `Установлено в: ${installDirInput.value.trim()}`;
-      showScreen('complete');
-    }
-  });
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', () => initPaths(), { once: true });
+} else {
+  initPaths();
 }
-
-initPaths();

@@ -1,18 +1,25 @@
 import {
   AI_CHATBOT_PROVIDERS,
   AI_FEATURES,
+  AI_MODE_SOURCES,
   DEFAULT_SETTINGS,
   DOH_PROVIDERS,
+  GOOGLE_LANG_OPTIONS,
   HISTORY_LIMITS,
   MEMORY_MODES,
   RECALL_MODES,
   SETTINGS_SECTIONS,
+  SITE_THEME_MODES,
+  SLEEP_IDLE_OPTIONS,
   WEBRTC_MODES,
   addDomainToList,
   buildUserJsOverrides,
   filterContentPresets,
+  getAiPrivacyContract,
+  getMemoryProfile,
   removeDomainFromList,
   sanitizeDomain,
+  validateLocalAiEndpoint,
 } from './model.mjs';
 import {
   ART_SLOTS,
@@ -266,6 +273,17 @@ function renderThemePicker() {
     grid.appendChild(btn);
   }
   rows.appendChild(grid);
+  rows.appendChild(
+    makeSelectRow({
+      label: 'Цветовая схема сайтов (prefers-color-scheme)',
+      tag: 'Native pref',
+      pref: 'layout.css.prefers-color-scheme.content-override',
+      hint: 'Определяет, открываются ли Google Поиск, Картинки и другие сайты в тёмной (0) или светлой (1) теме.',
+      options: SITE_THEME_MODES,
+      value: state.siteThemeMode,
+      onChange: (val) => { state.siteThemeMode = val; persist(); showToast('Режим темы сайтов сохранён. Нажмите «Экспорт user.js».'); },
+    }),
+  );
   return card;
 }
 
@@ -380,6 +398,103 @@ function renderArtEditor() {
 function renderAiSection() {
   const frag = document.createDocumentFragment();
   const master = Boolean(state.aiMasterEnabled);
+  const contract = getAiPrivacyContract(state.aiModeSource);
+
+  const aiModeCard = makeCard(
+    '«Режим ИИ» (Google udm=50 без локальной истории / локальный Ollama)',
+    'Выделенный режим с эфемерным контейнером «ИИ (Без истории)» и честной моделью приватности.',
+  );
+  const wipeBtn = el('button', 'st-btn st-btn--danger', 'Стереть ИИ-сессию');
+  wipeBtn.type = 'button';
+  wipeBtn.addEventListener('click', () => {
+    const bridge = window.SutemiBridge;
+    if (bridge && typeof bridge.wipeAiSession === 'function') {
+      bridge.wipeAiSession();
+      showToast('ИИ-сессия, cookies, кэш и хранилища контейнера очищены.');
+    } else {
+      showToast('Очистка контейнера «ИИ (Без истории)» доступна внутри привилегированной сборки SUTEMI (SutemiSearchAi.sys.mjs).');
+    }
+  });
+  aiModeCard.header.appendChild(wipeBtn);
+
+  aiModeCard.rows.append(
+    makeSelectRow({
+      label: 'Источник «Режима ИИ»',
+      pref: 'sutemi.aiMode.source',
+      options: AI_MODE_SOURCES,
+      value: state.aiModeSource,
+      onChange: (val) => { state.aiModeSource = val; persist(); renderAll(); },
+    }),
+    makeToggleRow({
+      label: 'Не сохранять историю и формы в Режиме ИИ',
+      tag: 'Ephemeral tab',
+      pref: 'sutemi.aiMode.noHistory',
+      hint: 'Открывает udm=50 с disableHistory и вне PlacesUtils history.',
+      checked: state.aiNoHistory,
+      onChange: (val) => { state.aiNoHistory = val; persist(); },
+    }),
+    makeToggleRow({
+      label: 'Изолировать от основного Google-аккаунта',
+      tag: 'Container',
+      pref: 'sutemi.aiMode.isolateGoogleAccount',
+      hint: 'Использует отдельный userContextId («ИИ (Без истории)»), без ваших обычных Google cookies.',
+      checked: state.aiIsolateGoogleAccount,
+      onChange: (val) => { state.aiIsolateGoogleAccount = val; persist(); },
+    }),
+    makeToggleRow({
+      label: 'Автоматически очищать cookies/кэш при закрытии вкладки',
+      tag: 'TabClose wipe',
+      pref: 'sutemi.aiMode.clearOnTabClose',
+      checked: state.aiClearOnTabClose,
+      onChange: (val) => { state.aiClearOnTabClose = val; persist(); },
+    }),
+    makeToggleRow({
+      label: 'Скрывать AI Overviews в обычной выдаче Google',
+      tag: 'uBO optional',
+      pref: 'sutemi.google.search.hideAiOverviews',
+      hint: 'Не скрывает отдельную вкладку Режима ИИ (udm=50).',
+      checked: state.hideGoogleAiOverviews,
+      onChange: (val) => { state.hideGoogleAiOverviews = val; persist(); },
+    }),
+    makeToggleRow({
+      label: 'Разрешить удалённый HTTPS-сервер для локального ИИ',
+      pref: 'sutemi.aiMode.allowRemoteHttps',
+      hint: 'По умолчанию разрешены только 127.0.0.1 / localhost (Ollama, LM Studio).',
+      checked: state.aiAllowRemoteHttps,
+      onChange: (val) => { state.aiAllowRemoteHttps = val; persist(); renderAll(); },
+    }),
+  );
+
+  const localEndpointRow = el('div', 'st-inline-form');
+  const localInput = el('input', 'st-input st-input--wide');
+  localInput.type = 'text';
+  localInput.placeholder = 'http://127.0.0.1:11434';
+  localInput.value = state.aiCustomServerUrl;
+  localInput.setAttribute('aria-label', 'URL локального сервера Ollama или LM Studio');
+  localInput.addEventListener('change', () => {
+    const check = validateLocalAiEndpoint(localInput.value, { allowRemoteHttps: Boolean(state.aiAllowRemoteHttps) });
+    if (!check.ok) {
+      showToast(check.error);
+      return;
+    }
+    state.aiCustomServerUrl = check.url;
+    persist();
+    renderAll();
+    showToast(`Адрес ИИ-сервера сохранён: ${check.url}`);
+  });
+  localEndpointRow.appendChild(localInput);
+  aiModeCard.rows.appendChild(localEndpointRow);
+
+  const localCheck = validateLocalAiEndpoint(state.aiCustomServerUrl, {
+    allowRemoteHttps: Boolean(state.aiAllowRemoteHttps),
+  });
+  if (!localCheck.ok) {
+    aiModeCard.card.appendChild(el('p', 'st-warn', localCheck.error));
+  }
+  aiModeCard.card.appendChild(
+    el('p', contract.serverSeesQuery ? 'st-warn' : 'st-note-box', `${contract.title}: ${contract.summary}`),
+  );
+  frag.appendChild(aiModeCard.card);
 
   const masterCard = makeCard(
     'ИИ-функции Firefox 162.0.2 (AIControls · Locked: false)',
@@ -447,7 +562,15 @@ function renderAiSection() {
     urlInput.placeholder = 'http://127.0.0.1:11434';
     urlInput.value = state.aiCustomServerUrl;
     urlInput.disabled = !chatbotEnabled;
-    urlInput.addEventListener('change', () => { state.aiCustomServerUrl = urlInput.value.trim(); persist(); });
+    urlInput.addEventListener('change', () => {
+      const check = validateLocalAiEndpoint(urlInput.value, { allowRemoteHttps: Boolean(state.aiAllowRemoteHttps) });
+      if (!check.ok) {
+        showToast(check.error);
+        return;
+      }
+      state.aiCustomServerUrl = check.url;
+      persist();
+    });
     customRow.appendChild(urlInput);
     chatCard.rows.appendChild(customRow);
   }
@@ -527,7 +650,7 @@ function renderFiltersSection() {
 
   const filtersCard = makeCard(
     'Пресеты фильтров контента (на базе uBlock Origin)',
-    'Собственный блокировщик не создаётся. Скопируйте готовый сниппет для раздела «Мои фильтры» uBO.',
+    'Собственный блокировщик не создаётся. Защищённые хосты Google (gstatic.com, googleusercontent.com, encrypted-tbn0..3.gstatic.com) никогда не блокируются; AI Overviews вынесен в отдельный опциональный пресет.',
   );
   const copyBtn = el('button', 'st-btn', 'Скопировать фильтры uBO');
   copyBtn.type = 'button';
@@ -699,6 +822,14 @@ function renderPrivacySection() {
       checked: state.spoofEnglish,
       onChange: (v) => { state.spoofEnglish = v; persist(); },
     }),
+    makeToggleRow({
+      label: 'Максимальный resistFingerprinting (RFP)',
+      tag: 'Opt-in · может ломать dark mode',
+      pref: 'privacy.resistFingerprinting',
+      hint: 'По умолчанию выключен (вместо него работает мягкий FPP без переопределения темы и часового пояса).',
+      checked: state.rfpEnabled,
+      onChange: (v) => { state.rfpEnabled = v; persist(); renderAll(); },
+    }),
     makeSelectRow({
       label: 'Блокировка Microsoft Recall (Windows 11)',
       tag: 'Needs patch 0007',
@@ -717,6 +848,11 @@ function renderPrivacySection() {
       onChange: (v) => { state.dohProvider = v; persist(); renderAll(); },
     }),
   );
+  if (state.rfpEnabled) {
+    leak.card.appendChild(
+      el('p', 'st-warn', 'Внимание: активный resistFingerprinting (RFP) принудительно переводит часть сайтов (включая Google) в светлую тему, меняет таймзону на UTC и может ухудшать рендер/капчи.'),
+    );
+  }
   if (state.recallMode !== 'off') {
     leak.card.appendChild(
       el('p', 'st-warn', 'Внимание: при активной защите WDA_EXCLUDEFROMCAPTURE окно браузера станет чёрным на скриншотах, в Discord и OBS.'),
@@ -821,9 +957,11 @@ function renderPrivacySection() {
 
 function renderPerformanceSection() {
   const frag = document.createDocumentFragment();
+  const activeProfile = getMemoryProfile(state.memoryMode);
+
   const game = makeCard(
-    'Тихий / Игровой режим (13,9 ГБ RAM · AMD Radeon iGPU)',
-    'Выгружает фоновые вкладки и ставит анимации UI на паузу, пока вы в игре.',
+    'Реальная экономия ОЗУ и Игровой режим (13,9 ГБ RAM · AMD Radeon iGPU)',
+    'Реальные лимиты процессов/кэшей Firefox 162.0.2, Sleeping Tabs и ручная очистка памяти. Никаких фейковых счётчиков.',
   );
   const gmBtn = el(
     'button',
@@ -833,52 +971,107 @@ function renderPerformanceSection() {
   gmBtn.type = 'button';
   gmBtn.addEventListener('click', () => {
     state.gameModeActive = !state.gameModeActive;
-    state.memoryMode = state.gameModeActive ? 'aggressive' : 'balanced';
+    state.memoryMode = state.gameModeActive ? 'ultra-light' : 'memory-saver';
+    state.sleepIdleMinutes = state.gameModeActive ? 2 : 5;
     persistStage3({ animationsPaused: state.gameModeActive });
-    showToast(state.gameModeActive ? 'Игровой режим включён (анимации UI на паузе).' : 'Игровой режим выключен.');
+    showToast(state.gameModeActive ? 'Игровой режим включён (ultra-light, анимации UI на паузе).' : 'Игровой режим выключен (memory-saver).');
     persist();
     renderAll();
   });
   game.header.appendChild(gmBtn);
 
+  const actionsRow = el('div', 'st-inline-form');
+  const unloadBtn = el('button', 'st-btn', 'Выгрузить все фоновые вкладки');
+  unloadBtn.type = 'button';
+  unloadBtn.addEventListener('click', () => {
+    const bridge = window.SutemiBridge;
+    if (bridge && typeof bridge.unloadAllBackgroundTabs === 'function') {
+      bridge.unloadAllBackgroundTabs();
+      showToast('Фоновые вкладки выгружены через gBrowser.discardBrowser.');
+    } else {
+      showToast('Недоступно в HTML-превью. Внутри SUTEMI откройте about:unloads.');
+    }
+  });
+  const minMemBtn = el('button', 'st-btn', 'Освободить память сейчас');
+  minMemBtn.type = 'button';
+  minMemBtn.addEventListener('click', () => {
+    const bridge = window.SutemiBridge;
+    if (bridge && typeof bridge.minimizeMemoryNow === 'function') {
+      bridge.minimizeMemoryNow();
+      showToast('Выполнена реальная очистка памяти (nsIMemoryReporterManager).');
+    } else {
+      showToast('Недоступно в HTML-превью. Внутри SUTEMI откройте about:memory.');
+    }
+  });
+  actionsRow.append(unloadBtn, minMemBtn);
+  game.rows.appendChild(actionsRow);
+
   const monitor = el('div', 'st-stats-grid');
   for (const item of [
-    { label: 'Активные / спящие вкладки', value: 'недоступно (откройте about:processes)' },
-    { label: 'Память вкладок и расширений', value: 'недоступно (без симуляции)' },
-    { label: 'Защита при выгрузке', value: 'формы · загрузки · медиа · WebRTC · pinned' },
+    { label: 'Активные / спящие вкладки', value: 'откройте about:processes', href: 'about:processes' },
+    { label: 'Выгрузка вкладок вручную', value: 'откройте about:unloads', href: 'about:unloads' },
+    { label: 'Детальная память (RAM)', value: 'откройте about:memory', href: 'about:memory' },
   ]) {
-    const box = el('div', 'st-stat-box');
+    const box = el('a', 'st-stat-box');
+    box.href = item.href;
+    box.style.textDecoration = 'none';
     box.append(el('div', 'st-stat-label', item.label), el('div', 'st-stat-value', item.value));
     monitor.appendChild(box);
   }
   game.rows.appendChild(monitor);
   frag.appendChild(game.card);
 
-  const mem = makeCard('Memory Saver, BFcache и AMD Radeon iGPU');
+  const mem = makeCard(
+    'Профиль памяти (3 уровня) и AMD Radeon iGPU',
+    'Все параметры проверены на существование в Firefox 162.0.2 (browser.tabs.remote.warmup.enabled и legacy JS high_water_mark исключены).',
+  );
   mem.rows.append(
     makeSelectRow({
-      label: 'Режим Sleeping Tabs',
-      tag: 'Native unload + timer',
-      pref: 'browser.tabs.unloadOnLowMemory',
+      label: 'Профиль экономии ОЗУ',
+      tag: activeProfile.id,
+      pref: 'sutemi.memory.profile',
+      hint: activeProfile.description,
       options: MEMORY_MODES,
       value: state.memoryMode,
-      onChange: (v) => { state.memoryMode = v; persist(); },
+      onChange: (v) => {
+        const nextProfile = getMemoryProfile(v);
+        state.memoryMode = nextProfile.id;
+        state.sleepIdleMinutes = nextProfile.idleMinutes;
+        state.bfcacheViewers = nextProfile.prefs['browser.sessionhistory.max_total_viewers'] ?? 0;
+        persist();
+        renderAll();
+      },
+    }),
+    makeSelectRow({
+      label: 'Таймер Sleeping Tabs (простой)',
+      tag: 'Module 0006',
+      pref: 'browser.tabs.min_inactive_duration_before_unload',
+      options: SLEEP_IDLE_OPTIONS,
+      value: String(state.sleepIdleMinutes),
+      onChange: (v) => { state.sleepIdleMinutes = Number(v); persist(); },
+    }),
+    makeToggleRow({
+      label: 'Разрешить выгрузку закреплённых вкладок',
+      pref: 'sutemi.sleepingTabs.allowPinnedUnload',
+      hint: 'По умолчанию выключено, чтобы закреплённые вкладки всегда оставались под рукой.',
+      checked: state.allowPinnedUnload,
+      onChange: (v) => { state.allowPinnedUnload = v; persist(); },
     }),
     makeSelectRow({
       label: 'Размер BFcache (мгновенный «Назад»)',
       pref: 'browser.sessionhistory.max_total_viewers',
       options: [
-        { id: '0', label: '0 (мин. ОЗУ)' },
+        { id: '0', label: '0 (мин. ОЗУ — по умолчанию)' },
+        { id: '1', label: '1 страница (balanced)' },
         { id: '2', label: '2 страницы' },
-        { id: '4', label: '4 страницы (сбалансировано)' },
-        { id: '8', label: '8 страниц' },
+        { id: '4', label: '4 страницы' },
       ],
       value: String(state.bfcacheViewers),
       onChange: (v) => { state.bfcacheViewers = Number(v); persist(); },
     }),
     makeToggleRow({
       label: 'Отключить предзагрузку DNS/страниц',
-      pref: 'network.dns.disablePrefetch / speculative',
+      pref: 'network.dns.disablePrefetch / predictor',
       checked: state.disablePrefetch,
       onChange: (v) => { state.disablePrefetch = v; persist(); },
     }),
@@ -894,7 +1087,21 @@ function renderPerformanceSection() {
       checked: state.hwAccelEnabled,
       onChange: (v) => { state.hwAccelEnabled = v; persist(); },
     }),
+    makeToggleRow({
+      label: 'Отключить слой доступности (accessibility.force_disabled)',
+      tag: 'Opt-in · экономия RAM',
+      pref: 'accessibility.force_disabled',
+      hint: 'Включайте только если НЕ пользуетесь экранными дикторами (NVDA/Narrator) и инструментами доступности.',
+      checked: state.disableAccessibility,
+      onChange: (v) => { state.disableAccessibility = v; persist(); renderAll(); },
+    }),
   );
+  if (activeProfile.warning) {
+    mem.card.appendChild(el('p', 'st-warn', activeProfile.warning));
+  }
+  if (state.disableAccessibility) {
+    mem.card.appendChild(el('p', 'st-warn', 'Внимание: при accessibility.force_disabled = 1 экранные дикторы (NVDA, Экранный диктор Windows) перестанут работать в браузере.'));
+  }
   frag.appendChild(mem.card);
 
   const wl = makeCard('Белый список вкладок (никогда не выгружать)');
@@ -932,6 +1139,63 @@ function renderPerformanceSection() {
   return frag;
 }
 
+function renderSearchSection() {
+  const frag = document.createDocumentFragment();
+  const google = makeCard(
+    'Гигиена Google Поиска и Картинок',
+    'Убирает партнёрские метки Firefox (client=firefox-b-d, channel=entpr), обновляет tbm=isch → udm=2 и фиксирует язык без влияния IP Германии.',
+  );
+  google.rows.append(
+    makeSelectRow({
+      label: 'Язык выдачи Google и Accept-Language',
+      tag: 'hl=ru',
+      pref: 'intl.accept_languages',
+      hint: 'Предотвращает немецкий интерфейс Google при IP в Германии (EU).',
+      options: GOOGLE_LANG_OPTIONS,
+      value: state.googleSearchLang,
+      onChange: (v) => { state.googleSearchLang = v; persist(); },
+    }),
+    makeToggleRow({
+      label: 'Удалять партнёрские параметры Firefox (client/channel)',
+      tag: 'Module 0010',
+      pref: 'sutemi.google.search.stripPartnerParams',
+      checked: state.googleStripPartnerParams,
+      onChange: (v) => { state.googleStripPartnerParams = v; persist(); },
+    }),
+    makeToggleRow({
+      label: 'Обновлять устаревший tbm=isch → современный udm=2',
+      tag: 'Module 0010',
+      pref: 'sutemi.google.search.upgradeTbmIschToUdm2',
+      checked: state.googleUpgradeImagesUdm2,
+      onChange: (v) => { state.googleUpgradeImagesUdm2 = v; persist(); },
+    }),
+    makeToggleRow({
+      label: 'WebCompat UA только для *.google.*/search*',
+      tag: 'Opt-in · по умолчанию выкл',
+      pref: 'sutemi.google.search.webcompatUa',
+      hint: 'Глобальная подмена User-Agent запрещена. Включайте только если Google отдаёт устаревшую мобильную/legacy-разметку.',
+      checked: state.googleWebcompatUa,
+      onChange: (v) => { state.googleWebcompatUa = v; persist(); renderAll(); },
+    }),
+  );
+  if (state.googleWebcompatUa) {
+    google.card.appendChild(
+      el('p', 'st-warn', 'Внимание: при активном WebCompat UA для google.*/search* возможны более частые проверки reCAPTCHA и предупреждения безопасности в аккаунте Google.'),
+    );
+  }
+  frag.appendChild(google.card);
+
+  const engines = makeCard(
+    'Движки поиска (policies.json → SearchEngines)',
+    'По умолчанию в SUTEMI установлены: Google SUTEMI (чистый), Картинки (udm=2), Видео (udm=7), Режим ИИ (udm=50, @ai), DuckDuckGo, Brave, Startpage и Яндекс.',
+  );
+  engines.rows.appendChild(
+    el('p', 'st-row-hint st-row-hint--pad', 'Собственный шаблон поисковика с {query} можно также указать на главной странице → «Настроить».'),
+  );
+  frag.appendChild(engines.card);
+  return frag;
+}
+
 function renderSimpleSection(sectionId) {
   const { card, rows } = makeCard('Параметры раздела');
   if (sectionId === 'tabs') {
@@ -947,7 +1211,7 @@ function renderSimpleSection(sectionId) {
     );
   } else if (sectionId === 'updates') {
     rows.append(
-      el('p', 'st-row-hint st-row-hint--pad', 'Проверка обновлений через GitHub Releases (подписанные MAR-пакеты) планируется на Этапе 4. Текущая цель сборки: Firefox 162.0.2 / SUTEMI v0.3.'),
+      el('p', 'st-row-hint st-row-hint--pad', 'Проверка обновлений через GitHub Releases (подписанные MAR-пакеты). Текущая цель сборки: Firefox 162.0.2 / SUTEMI v0.5.'),
     );
     const wrap = el('div', 'st-row');
     wrap.append(el('span', 'st-row-label', 'Статус DRM (Widevine) и SmartScreen'), el('span', 'st-status-tag', 'Документировано в ARCHITECTURE.md'));
@@ -980,13 +1244,15 @@ function renderAll() {
     bodyEl.appendChild(renderAiSection());
   } else if (section.id === 'performance') {
     bodyEl.appendChild(renderPerformanceSection());
+  } else if (section.id === 'search') {
+    bodyEl.appendChild(renderSearchSection());
   } else {
     bodyEl.appendChild(renderSimpleSection(section.id));
   }
 }
 
 exportBtn.addEventListener('click', () => {
-  const text = buildUserJsOverrides(state);
+  const text = buildUserJsOverrides(state, stage3.theme);
   const blob = new Blob([text], { type: 'application/javascript;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');

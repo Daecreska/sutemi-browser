@@ -96,6 +96,25 @@ if (policyDoc) {
         }
       }
     }
+
+    const searchEngines = p.SearchEngines;
+    if (!searchEngines || typeof searchEngines !== 'object') {
+      errors.push('policies.json: missing SearchEngines policy block');
+    } else {
+      const enginesText = JSON.stringify(searchEngines);
+      if (enginesText.includes('client=firefox-b-d') || enginesText.includes('channel=entpr')) {
+        errors.push('policies.json: SearchEngines must NOT contain partner params client=firefox-b-d or channel=entpr');
+      }
+      if (!enginesText.includes('udm=2')) {
+        errors.push('policies.json: SearchEngines must include Google Images using modern udm=2');
+      }
+      if (!enginesText.includes('udm=50')) {
+        errors.push('policies.json: SearchEngines must include Google AI Mode using udm=50');
+      }
+      if (searchEngines.Default !== 'Google SUTEMI') {
+        errors.push(`policies.json: expected SearchEngines.Default to be "Google SUTEMI", got "${searchEngines.Default}"`);
+      }
+    }
   }
 }
 
@@ -125,6 +144,15 @@ const prefFiles = [
 ];
 const requiredPrefs = [
   ['toolkit.legacyUserProfileCustomizations.stylesheets', 'true'],
+  ['ui.systemUsesDarkTheme', '1'],
+  ['layout.css.prefers-color-scheme.content-override', '0'],
+  ['browser.display.background_color.dark', '"#0b0d11"'],
+  ['intl.accept_languages', '"ru-RU,ru,en-US,en"'],
+  ['privacy.spoof_english', '0'],
+  ['privacy.resistFingerprinting', 'false'],
+  ['privacy.resistFingerprinting.pbMode', 'false'],
+  ['privacy.fingerprintingProtection', 'true'],
+  ['privacy.fingerprintingProtection.pbmode', 'true'],
   ['privacy.globalprivacycontrol.enabled', 'true'],
   ['privacy.query_stripping.enabled', 'true'],
   ['privacy.bounceTrackingProtection.mode', '1'],
@@ -143,6 +171,12 @@ const requiredPrefs = [
   ['dom.push.enabled', 'false'],
   ['privacy.userContext.enabled', 'true'],
   ['media.hardware-video-decoding.enabled', 'true'],
+  ['dom.ipc.processPrelaunch.enabled', 'false'],
+  ['browser.tabs.unloadOnLowMemory', 'true'],
+  ['browser.tabs.min_inactive_duration_before_unload', '300000'],
+  ['sutemi.google.search.webcompatUa', 'false'],
+  ['sutemi.aiMode.noHistory', 'true'],
+  ['sutemi.aiMode.isolateGoogleAccount', 'true'],
 ];
 
 for (const { path: relPath, fn } of prefFiles) {
@@ -156,8 +190,20 @@ for (const { path: relPath, fn } of prefFiles) {
   if (activeLines.includes('privacy.donottrackheader.enabled')) {
     errors.push(`${relPath}: dead Do Not Track pref (removed in Firefox 135) must not be set`);
   }
+  if (activeLines.includes('browser.tabs.remote.warmup.enabled')) {
+    errors.push(`${relPath}: removed/non-existent pref browser.tabs.remote.warmup.enabled must not be set`);
+  }
+  if (activeLines.includes('javascript.options.mem.high_water_mark')) {
+    errors.push(`${relPath}: legacy javascript.options.mem.high_water_mark must not be set (causes GC jank)`);
+  }
   if (/lockPref\("browser\.ai\.control\./.test(activeLines)) {
     errors.push(`${relPath}: browser.ai.control.* must NOT use lockPref (must stay user-toggleable)`);
+  }
+  if (!new RegExp(`${fn}\\("browser\\.cache\\.memory\\.capacity",\\s*[1-9][0-9]*\\);`).test(activeLines)) {
+    errors.push(`${relPath}: browser.cache.memory.capacity must be an explicit positive integer`);
+  }
+  if (!new RegExp(`${fn}\\("browser\\.sessionhistory\\.max_total_viewers",\\s*[01]\\);`).test(activeLines)) {
+    errors.push(`${relPath}: browser.sessionhistory.max_total_viewers must be explicitly 0 or 1`);
   }
 
   for (const [key, val] of requiredPrefs) {
@@ -318,6 +364,10 @@ const requiredFiles = [
   'browser/chrome/userContent.css',
   'browser/shared/state.mjs',
   'browser/shared/state.test.mjs',
+  'browser/shared/search-ai.mjs',
+  'browser/shared/search-ai.test.mjs',
+  'browser/modules/SutemiSearchAi.sys.mjs',
+  'browser/modules/SutemiSleepingTabs.sys.mjs',
   'browser/newtab/index.html',
   'browser/newtab/core.mjs',
   'browser/newtab/app.mjs',
@@ -345,9 +395,13 @@ const requiredFiles = [
   'installer/ui/app.mjs',
   'installer/ui/assets/mascot-placeholder.svg',
   'patches/specs/win11-recall-block.md',
+  'patches/specs/google-clean-search-and-ai-mode.md',
+  'patches/specs/sleeping-tabs-timer.md',
+  'scripts/measure-ram.ps1',
   'docs/STAGE2_SPEC.md',
   'docs/STAGE3_SPEC.md',
   'docs/UPDATES_AND_SIGNING.md',
+  'docs/MEMORY_AND_GOOGLE_AUDIT.md',
   'docs/HANDOFF.md',
   '.github/workflows/ci-verify.yml',
   '.github/workflows/build-windows.yml',
@@ -367,4 +421,4 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log('SUTEMI Stage 4 repository verification passed (0 errors).');
+console.log('SUTEMI Stage 5 repository verification passed (0 errors).');

@@ -1,6 +1,6 @@
-/* SUTEMI — userChrome.css (Dark Monochrome / Anime Night — MVP v0.1)
+/* SUTEMI — userChrome.css (Dark Monochrome / Anime Night — v0.5)
  * Drop into <profile>/chrome/ along with tokens.css and userContent.css.
- * Works immediately on Firefox & Zen Browser without full recompilation.
+ * Applies strictly to browser UI chrome without mutating third-party websites.
  */
 
 @import url("tokens.css");
@@ -8,6 +8,12 @@
 :root {
   --toolbar-bgcolor: var(--sutemi-bg) !important;
   --toolbar-color: var(--sutemi-text-primary) !important;
+  --toolbar-field-background-color: var(--sutemi-surface) !important;
+  --toolbar-field-color: var(--sutemi-text-primary) !important;
+  --toolbar-field-border-color: var(--sutemi-border-subtle) !important;
+  --toolbar-field-focus-background-color: var(--sutemi-surface-elevated) !important;
+  --toolbar-field-focus-color: var(--sutemi-text-primary) !important;
+  --toolbar-field-focus-border-color: var(--sutemi-border-strong) !important;
   --lwt-accent-color: var(--sutemi-bg-deep) !important;
   --lwt-text-color: var(--sutemi-text-primary) !important;
   --lwt-toolbar-field-background-color: var(--sutemi-surface) !important;
@@ -17,15 +23,24 @@
   --lwt-toolbar-field-focus-color: var(--sutemi-text-primary) !important;
   --toolbarbutton-hover-background: var(--sutemi-surface-hover) !important;
   --toolbarbutton-active-background: var(--sutemi-surface-active) !important;
+  --toolbarbutton-icon-fill: var(--sutemi-text-primary) !important;
+  --toolbarbutton-icon-fill-attention: var(--sutemi-accent) !important;
   --tab-selected-bgcolor: var(--sutemi-surface-elevated) !important;
   --tab-selected-textcolor: var(--sutemi-text-primary) !important;
+  --tab-min-height: 32px !important;
   --chrome-content-separator-color: var(--sutemi-border-subtle) !important;
   --arrowpanel-background: var(--sutemi-surface) !important;
   --arrowpanel-color: var(--sutemi-text-primary) !important;
   --arrowpanel-border-color: var(--sutemi-border) !important;
   --arrowpanel-border-radius: var(--sutemi-radius-lg) !important;
   --panel-item-hover-bgcolor: var(--sutemi-surface-hover) !important;
+  --panel-item-active-bgcolor: var(--sutemi-surface-active) !important;
   --panel-separator-color: var(--sutemi-border-subtle) !important;
+  --urlbar-box-bgcolor: var(--sutemi-surface-hover) !important;
+  --urlbar-box-hover-bgcolor: var(--sutemi-surface-active) !important;
+  --urlbar-box-text-color: var(--sutemi-text-secondary) !important;
+  --urlbarView-highlight-background: var(--sutemi-surface-hover) !important;
+  --urlbarView-highlight-color: var(--sutemi-text-primary) !important;
   font-family: var(--sutemi-font-ui) !important;
 }
 
@@ -64,19 +79,38 @@
   box-shadow: none !important;
 }
 
+/* Subtle visual cue for discarded / sleeping tabs */
+.tabbrowser-tab[discarded] .tab-content {
+  opacity: 0.62 !important;
+}
+
+.tabbrowser-tab[discarded]:hover .tab-content {
+  opacity: 0.92 !important;
+}
+
 .tab-label {
   font-family: var(--sutemi-font-ui) !important;
   font-size: 12.5px !important;
   letter-spacing: 0.01em !important;
+  color: var(--sutemi-text-secondary) !important;
+}
+
+.tabbrowser-tab[selected] .tab-label {
+  color: var(--sutemi-text-primary) !important;
 }
 
 .tab-close-button {
   border-radius: 6px !important;
-  opacity: 0.65 !important;
+  color: var(--sutemi-text-secondary) !important;
+  fill: currentColor !important;
+  opacity: 0.72 !important;
+  transition: background-color var(--sutemi-dur-fast) var(--sutemi-ease),
+              opacity var(--sutemi-dur-fast) var(--sutemi-ease) !important;
 }
 
 .tab-close-button:hover {
   background-color: var(--sutemi-surface-active) !important;
+  color: var(--sutemi-text-primary) !important;
   opacity: 1 !important;
 }
 
@@ -89,6 +123,12 @@
 #tabs-newtab-button,
 #new-tab-button {
   border-radius: var(--sutemi-radius-sm) !important;
+  color: var(--sutemi-text-secondary) !important;
+}
+
+#tabs-newtab-button:hover,
+#new-tab-button:hover {
+  color: var(--sutemi-text-primary) !important;
 }
 
 /* Navigation toolbar */
@@ -99,7 +139,7 @@
   box-shadow: none !important;
 }
 
-/* Rounded minimal address bar */
+/* Rounded minimal address bar with crisp dark contrast */
 #urlbar-background {
   background-color: var(--sutemi-surface) !important;
   border: 1px solid var(--sutemi-border) !important;
@@ -120,28 +160,72 @@
   color: var(--sutemi-text-primary) !important;
 }
 
+#urlbar-input::placeholder {
+  color: var(--sutemi-text-muted) !important;
+}
+
 /* Urlbar dropdown results */
 #urlbar[breakout][breakout-extend] > #urlbar-background {
+  background-color: var(--sutemi-surface) !important;
+  border-color: var(--sutemi-border-strong) !important;
   border-radius: var(--sutemi-radius-lg) !important;
   box-shadow: var(--sutemi-shadow-panel) !important;
 }
 
 .urlbarView-row {
   border-radius: var(--sutemi-radius-sm) !important;
+  color: var(--sutemi-text-primary) !important;
 }
 
-.urlbarView-row[selected] {
+.urlbarView-row[selected],
+.urlbarView-row:hover {
   background-color: var(--sutemi-surface-hover) !important;
 }
 
-/* Toolbar buttons */
+.urlbarView-url {
+  color: var(--sutemi-accent) !important;
+}
+
+/* Toolbar icons (Downloads, Bookmarks, Extensions, uBlock Origin, AI Mode button) */
 toolbarbutton.toolbarbutton-1 > .toolbarbutton-icon,
 toolbarbutton.toolbarbutton-1 > .toolbarbutton-badge-stack {
   border-radius: var(--sutemi-radius-sm) !important;
+  color: var(--sutemi-text-primary) !important;
+}
+
+#downloads-button,
+#bookmarks-menu-button,
+#star-button-box,
+#unified-extensions-button,
+#ublock0_raymondhill_net-browser-action {
+  color: var(--sutemi-text-primary) !important;
+}
+
+#ublock0_raymondhill_net-browser-action > .toolbarbutton-badge-stack > .toolbarbutton-badge {
+  background-color: var(--sutemi-surface-active) !important;
+  color: var(--sutemi-text-primary) !important;
+  border: 1px solid var(--sutemi-border) !important;
+  box-shadow: none !important;
+}
+
+/* Optional SUTEMI «Режим ИИ» toolbar button (24x24 monochrome stroke-width: 1.5) */
+#sutemi-ai-mode-button {
+  border-radius: var(--sutemi-radius-sm) !important;
+  color: var(--sutemi-text-primary) !important;
+}
+
+#sutemi-ai-mode-button > .toolbarbutton-icon {
+  width: 24px !important;
+  height: 24px !important;
+  padding: 4px !important;
+  fill: none !important;
+  stroke: currentColor !important;
+  stroke-width: 1.5 !important;
 }
 
 /* Dropdown & context menus */
-menupopup {
+menupopup,
+panel {
   --panel-background: var(--sutemi-surface) !important;
   --panel-border-color: var(--sutemi-border) !important;
   --panel-border-radius: var(--sutemi-radius-md) !important;
@@ -149,8 +233,18 @@ menupopup {
   --panel-shadow: var(--sutemi-shadow-panel) !important;
 }
 
-menuitem:hover,
-menu:hover {
+menuitem,
+menu {
+  color: var(--sutemi-text-primary) !important;
+}
+
+menuitem[disabled="true"],
+menu[disabled="true"] {
+  color: var(--sutemi-text-muted) !important;
+}
+
+menuitem:hover:not([disabled="true"]),
+menu:hover:not([disabled="true"]) {
   background-color: var(--sutemi-surface-hover) !important;
   border-radius: 7px !important;
 }
@@ -159,18 +253,21 @@ menu:hover {
 #PersonalToolbar {
   background: var(--sutemi-bg-deep) !important;
   border-bottom: 1px solid var(--sutemi-border-subtle) !important;
+  color: var(--sutemi-text-secondary) !important;
 }
 
-/* Clean vertical sidebar / tabs readiness (Stage 2) */
+/* Clean vertical sidebar / tabs readiness */
 #sidebar-main,
 #sidebar-box {
   background-color: var(--sutemi-bg) !important;
   border-inline-end: 1px solid var(--sutemi-border-subtle) !important;
+  color: var(--sutemi-text-primary) !important;
 }
 
 /* Reduce motion compliance */
 @media (prefers-reduced-motion: reduce) {
   .tab-background,
+  .tab-close-button,
   #urlbar-background {
     transition: none !important;
   }

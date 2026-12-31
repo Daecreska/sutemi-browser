@@ -2,6 +2,7 @@ import {
   DEFAULT_PREFS,
   DEFAULT_QUICK_LINKS,
   SEARCH_ENGINES,
+  SEARCH_MODES,
   addQuickLink,
   formatClock,
   mergePrefs,
@@ -30,8 +31,52 @@ import {
   updateNote,
 } from '../shared/state.mjs';
 
-const MAX_MASCOT_BYTES = 3 * 1024 * 1024;
+const MAX_MASCOT_BYTES = 5 * 1024 * 1024;
+const MAX_MASCOT_EDGE = 1280;
 const DEFAULT_MASCOT_SRC = './assets/mascot-placeholder.svg';
+
+function compressMascotToWebP(file) {
+  return new Promise((resolve, reject) => {
+    if (file.type === 'image/svg+xml') {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const res = typeof reader.result === 'string' ? reader.result : '';
+        if (res.startsWith('data:image/')) resolve(res);
+        else reject(new Error('Не удалось прочитать SVG-файл.'));
+      };
+      reader.onerror = () => reject(new Error('Ошибка чтения SVG-файла.'));
+      reader.readAsDataURL(file);
+      return;
+    }
+    const objUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const longest = Math.max(img.naturalWidth || 1, img.naturalHeight || 1);
+        const scale = longest > MAX_MASCOT_EDGE ? MAX_MASCOT_EDGE / longest : 1;
+        const w = Math.max(1, Math.round((img.naturalWidth || 1) * scale));
+        const h = Math.max(1, Math.round((img.naturalHeight || 1) * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('Canvas 2D недоступен.');
+        ctx.drawImage(img, 0, 0, w, h);
+        const webpUrl = canvas.toDataURL('image/webp', 0.86);
+        resolve(webpUrl);
+      } catch (err) {
+        reject(err instanceof Error ? err : new Error('Ошибка сжатия изображения.'));
+      } finally {
+        URL.revokeObjectURL(objUrl);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objUrl);
+      reject(new Error('Не удалось декодировать изображение.'));
+    };
+    img.src = objUrl;
+  });
+}
 
 const GLYPH_PATHS = {
   play: ['M6 4l14 8-14 8V4z'],
@@ -106,6 +151,9 @@ const clockDateEl = document.getElementById('clock-date');
 const engineSelect = document.getElementById('engine-select');
 const searchForm = document.getElementById('search-form');
 const searchInput = document.getElementById('search-input');
+const searchModesEl = document.getElementById('search-modes');
+const searchModeNoteEl = document.getElementById('search-mode-note');
+const btnAiMode = document.getElementById('btn-ai-mode');
 const linksNav = document.getElementById('quick-links');
 const mascotImage = document.getElementById('mascot-image');
 const pauseBtn = document.getElementById('btn-pause');
@@ -127,6 +175,8 @@ const linkCancelBtn = document.getElementById('link-cancel-btn');
 const settingsDialog = document.getElementById('settings-dialog');
 const customizeBtn = document.getElementById('btn-customize');
 const optTheme = document.getElementById('opt-theme');
+const optGoogleLang = document.getElementById('opt-google-lang');
+const optCustomEngine = document.getElementById('opt-custom-engine');
 const optShowMascot = document.getElementById('opt-show-mascot');
 const optShowStars = document.getElementById('opt-show-stars');
 const optMeteorShower = document.getElementById('opt-meteor-shower');
@@ -247,6 +297,68 @@ function populateEngines() {
   }
 }
 
+function renderSearchModes() {
+  if (!searchModesEl) return;
+  searchModesEl.textContent = '';
+  for (const mode of SEARCH_MODES) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'nt-mode-btn';
+    btn.setAttribute('role', 'tab');
+    const selected = prefs.searchMode === mode.id;
+    btn.setAttribute('aria-selected', String(selected));
+    btn.textContent = mode.label;
+    btn.addEventListener('click', () => {
+      prefs = mergePrefs({ ...prefs, searchMode: mode.id });
+      saveJson(STORAGE_KEYS.newtabPrefs, prefs);
+      renderSearchModes();
+      searchInput.focus();
+    });
+    searchModesEl.appendChild(btn);
+  }
+  const isAi = prefs.searchMode === 'ai';
+  if (searchModeNoteEl) {
+    searchModeNoteEl.hidden = !isAi;
+  }
+  searchInput.placeholder = isAi
+    ? 'Запрос для Режима ИИ (udm=50 · без локальной истории)'
+    : prefs.searchMode === 'images'
+      ? 'Поиск картинок (Google udm=2)'
+      : prefs.searchMode === 'videos'
+        ? 'Поиск видео (Google udm=7)'
+        : 'Введите запрос или адрес сайта';
+}
+
+function dispatchSutemiCommand(command, payload = {}) {
+  const bridge = window.SutemiBridge;
+  if (bridge && typeof bridge[command] === 'function') {
+    bridge[command](payload);
+    return true;
+  }
+  return false;
+}
+
+function launchAiMode(queryText = '') {
+  const trimmed = String(queryText || '').trim();
+  const target = trimmed
+    ? resolveOmniboxTarget(trimmed, 'google', { mode: 'ai', lang: prefs.googleLang })
+    : `https://www.google.com/search?udm=50&hl=${prefs.googleLang === 'system' ? 'ru' : prefs.googleLang}`;
+  if (dispatchSutemiCommand('openAiMode', { url: target, query: trimmed })) {
+    showToast('Открыто в изолированном контейнере «ИИ (Без истории)».');
+    return;
+  }
+  prefs = mergePrefs({ ...prefs, searchMode: 'ai' });
+  saveJson(STORAGE_KEYS.newtabPrefs, prefs);
+  renderSearchModes();
+  if (trimmed) {
+    showToast('Preview: в полной сборке открывается в контейнере «ИИ (Без истории)».');
+    window.location.assign(target);
+  } else {
+    searchInput.focus();
+    showToast('Режим ИИ выбран (udm=50). Введите запрос и нажмите Enter.');
+  }
+}
+
 function applyPrefs() {
   const effectivePaused = stage3.animationsPaused || document.hidden || reducedMotionActive();
   document.documentElement.dataset.theme = stage3.theme;
@@ -278,12 +390,15 @@ function applyPrefs() {
   }
 
   optTheme.value = stage3.theme;
+  if (optGoogleLang) optGoogleLang.value = prefs.googleLang;
+  if (optCustomEngine) optCustomEngine.value = prefs.customEngineUrl || '';
   optShowMascot.checked = prefs.showMascot;
   optShowStars.checked = stage3.showStars;
   optMeteorShower.checked = stage3.meteorShower;
   optCursorTrail.checked = stage3.cursorTrail;
   optMascotBlink.checked = stage3.mascotBlink;
   optShowSplash.checked = stage3.showSplash;
+  renderSearchModes();
   scheduleBlinkLoop();
 }
 
@@ -500,6 +615,22 @@ function renderReadLater() {
 /* Command Palette */
 function buildCommands() {
   const cmds = [
+    { id: 'ai-mode', title: 'Открыть Режим ИИ (без истории)', hint: 'Google udm=50 / Ollama', keywords: 'ai mode режим ии udm=50 ollama без истории', run: () => launchAiMode(searchInput.value) },
+    { id: 'ai-wipe', title: 'Стереть ИИ-сессию', hint: 'Очистить контейнер ИИ', keywords: 'wipe clear ai стереть очистить ии сессию', run: () => {
+      if (dispatchSutemiCommand('wipeAiSession')) showToast('ИИ-сессия и временные данные очищены.');
+      else showToast('Доступно внутри привилегированной сборки SUTEMI (SutemiSearchAi.sys.mjs).');
+    } },
+    { id: 'unload-tabs', title: 'Выгрузить все фоновые вкладки', hint: 'Sleeping Tabs', keywords: 'unload sleep выгрузить спящие вкладки озу ram', run: () => {
+      if (dispatchSutemiCommand('unloadAllBackgroundTabs')) showToast('Фоновые вкладки выгружены из ОЗУ.');
+      else showToast('Недоступно в HTML-превью — откройте about:unloads в SUTEMI.');
+    } },
+    { id: 'minimize-mem', title: 'Освободить память', hint: 'GC + heap-minimize', keywords: 'minimize memory free ram очистить освободить память озу', run: () => {
+      if (dispatchSutemiCommand('minimizeMemoryNow')) showToast('Запущена реальная очистка памяти (nsIMemoryReporterManager).');
+      else showToast('Недоступно в HTML-превью — используйте about:memory в SUTEMI.');
+    } },
+    { id: 'about-processes', title: 'Открыть about:processes', hint: 'Монитор ОЗУ вкладок', keywords: 'about:processes ram memory задачи процессы', run: () => window.location.assign('about:processes') },
+    { id: 'about-unloads', title: 'Открыть about:unloads', hint: 'Ручная выгрузка вкладок', keywords: 'about:unloads sleep выгрузка вкладки', run: () => window.location.assign('about:unloads') },
+    { id: 'about-memory', title: 'Открыть about:memory', hint: 'Детальный отчёт ОЗУ', keywords: 'about:memory gc minimize память', run: () => window.location.assign('about:memory') },
     { id: 'notes', title: 'Открыть Заметки', hint: `Локально · ${notes.length}`, keywords: 'notes заметки', run: () => { renderNotes(); notesDialog.showModal(); } },
     { id: 'readlater', title: 'Открыть «Читать позже»', hint: `Список · ${readLater.length}`, keywords: 'read later читать позже закладки', run: () => { renderReadLater(); rlDialog.showModal(); } },
     { id: 'settings', title: 'Открыть Настройки и ИИ-функции', hint: 'SUTEMI Settings', keywords: 'settings privacy ai настройки приватность', run: () => { window.location.assign('../settings/index.html'); } },
@@ -578,9 +709,21 @@ engineSelect.addEventListener('change', () => {
 });
 searchForm.addEventListener('submit', (event) => {
   event.preventDefault();
-  const target = resolveOmniboxTarget(searchInput.value, prefs.engineId);
-  if (target) window.location.assign(target);
+  const target = resolveOmniboxTarget(searchInput.value, prefs.engineId, {
+    mode: prefs.searchMode,
+    lang: prefs.googleLang,
+    customTemplate: prefs.customEngineUrl,
+  });
+  if (!target) return;
+  if (prefs.searchMode === 'ai' && dispatchSutemiCommand('openAiMode', { url: target, query: searchInput.value.trim() })) {
+    showToast('Открыто в изолированном контейнере «ИИ (Без истории)».');
+    return;
+  }
+  window.location.assign(target);
 });
+if (btnAiMode) {
+  btnAiMode.addEventListener('click', () => launchAiMode(searchInput.value));
+}
 pauseBtn.addEventListener('click', () => saveStage3({ animationsPaused: !stage3.animationsPaused }));
 
 linkForm.addEventListener('submit', (event) => {
@@ -605,6 +748,25 @@ linkCancelBtn.addEventListener('click', () => linkDialog.close());
 customizeBtn.addEventListener('click', () => { settingsError.hidden = true; settingsDialog.showModal(); });
 settingsCloseBtn.addEventListener('click', () => settingsDialog.close());
 optTheme.addEventListener('change', () => saveStage3({ theme: optTheme.value }));
+if (optGoogleLang) {
+  optGoogleLang.addEventListener('change', () => {
+    prefs = mergePrefs({ ...prefs, googleLang: optGoogleLang.value });
+    saveJson(STORAGE_KEYS.newtabPrefs, prefs);
+  });
+}
+if (optCustomEngine) {
+  optCustomEngine.addEventListener('change', () => {
+    const val = optCustomEngine.value.trim();
+    if (val && !(/^https?:\/\//i.test(val) && (val.includes('{query}') || val.includes('{searchTerms}')))) {
+      settingsError.textContent = 'Шаблон должен начинаться с http(s):// и содержать {query}.';
+      settingsError.hidden = false;
+      return;
+    }
+    settingsError.hidden = true;
+    prefs = mergePrefs({ ...prefs, customEngineUrl: val });
+    saveJson(STORAGE_KEYS.newtabPrefs, prefs);
+  });
+}
 optShowMascot.addEventListener('change', () => {
   prefs = mergePrefs({ ...prefs, showMascot: optShowMascot.checked });
   saveJson(STORAGE_KEYS.newtabPrefs, prefs);
@@ -618,23 +780,17 @@ optShowSplash.addEventListener('change', () => saveStage3({ showSplash: optShowS
 optPreviewBlink.addEventListener('click', () => { settingsDialog.close(); triggerBlinkPreview(true); });
 optPreviewSplash.addEventListener('click', () => { settingsDialog.close(); playSplash(true); });
 
-optMascotFile.addEventListener('change', () => {
+optMascotFile.addEventListener('change', async () => {
   const file = optMascotFile.files?.[0];
   if (!file) return;
   if (file.size > MAX_MASCOT_BYTES) {
-    settingsError.textContent = 'Файл слишком большой (максимум 3 МБ).';
+    settingsError.textContent = 'Файл слишком большой (максимум 5 МБ).';
     settingsError.hidden = false;
     optMascotFile.value = '';
     return;
   }
-  const reader = new FileReader();
-  reader.onload = () => {
-    const dataUrl = typeof reader.result === 'string' ? reader.result : '';
-    if (!dataUrl.startsWith('data:image/')) {
-      settingsError.textContent = 'Поддерживаются только изображения.';
-      settingsError.hidden = false;
-      return;
-    }
+  try {
+    const dataUrl = await compressMascotToWebP(file);
     const nextPrefs = mergePrefs({ ...prefs, customMascotDataUrl: dataUrl, showMascot: true });
     if (!saveJson(STORAGE_KEYS.newtabPrefs, nextPrefs)) {
       settingsError.textContent = 'Недостаточно места в локальном хранилище.';
@@ -644,8 +800,11 @@ optMascotFile.addEventListener('change', () => {
     prefs = nextPrefs;
     settingsError.hidden = true;
     applyPrefs();
-  };
-  reader.readAsDataURL(file);
+    showToast('Иллюстрация оптимизирована в WebP (≤1280px).');
+  } catch (err) {
+    settingsError.textContent = err instanceof Error ? err.message : 'Поддерживаются только изображения.';
+    settingsError.hidden = false;
+  }
 });
 optResetMascot.addEventListener('click', () => {
   prefs = mergePrefs({ ...prefs, customMascotDataUrl: null });

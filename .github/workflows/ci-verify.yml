@@ -1,4 +1,4 @@
-name: CI Verify (Configs, Policies & New Tab Tests)
+name: CI Verify (Configs, Policies & Unit Tests)
 
 on:
   push:
@@ -18,19 +18,23 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Validate configs, policies, and privacy rules
+      - name: Validate configs, policies, Google/AI/RAM rules
         run: node scripts/verify-repo.mjs
 
-      - name: Run unit tests (New Tab, Shared Stage 3, Settings & Updates)
+      - name: Run unit tests (Search/AI/RAM, New Tab, Shared, Settings & Updates)
         run: |
-          node --test browser/newtab/core.test.mjs
+          node --test browser/shared/search-ai.test.mjs
           node --test browser/shared/state.test.mjs
+          node --test browser/newtab/core.test.mjs
           node --test browser/settings/model.test.mjs
           node --test browser/updates/model.test.mjs
 
       - name: Check JS module syntax
         run: |
+          node --check browser/shared/search-ai.mjs
           node --check browser/shared/state.mjs
+          node --check browser/modules/SutemiSearchAi.sys.mjs
+          node --check browser/modules/SutemiSleepingTabs.sys.mjs
           node --check browser/newtab/core.mjs
           node --check browser/newtab/app.mjs
           node --check browser/settings/model.mjs

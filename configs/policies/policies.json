@@ -26,6 +26,82 @@
       "Fingerprinting": true,
       "EmailTracking": true
     },
+    "SearchEngines": {
+      "PreventInstalls": false,
+      "Default": "Google SUTEMI",
+      "Remove": [
+        "Google"
+      ],
+      "Add": [
+        {
+          "Name": "Google SUTEMI",
+          "URLTemplate": "https://www.google.com/search?q={searchTerms}&hl=ru",
+          "Method": "GET",
+          "IconURL": "https://www.google.com/favicon.ico",
+          "Alias": "@g",
+          "Description": "Чистый поиск Google на русском языке без партнёрских параметров Firefox",
+          "SuggestURLTemplate": "https://www.google.com/complete/search?output=firefox&hl=ru&q={searchTerms}"
+        },
+        {
+          "Name": "Google Картинки",
+          "URLTemplate": "https://www.google.com/search?q={searchTerms}&udm=2&hl=ru",
+          "Method": "GET",
+          "IconURL": "https://www.google.com/favicon.ico",
+          "Alias": "@img",
+          "Description": "Современный поиск Google Картинок (udm=2 вместо устаревшего tbm=isch)",
+          "SuggestURLTemplate": "https://www.google.com/complete/search?output=firefox&hl=ru&q={searchTerms}"
+        },
+        {
+          "Name": "Google Видео",
+          "URLTemplate": "https://www.google.com/search?q={searchTerms}&udm=7&hl=ru",
+          "Method": "GET",
+          "IconURL": "https://www.google.com/favicon.ico",
+          "Alias": "@vid",
+          "Description": "Поиск видео Google (udm=7)"
+        },
+        {
+          "Name": "Google Режим ИИ",
+          "URLTemplate": "https://www.google.com/search?q={searchTerms}&udm=50&hl=ru",
+          "Method": "GET",
+          "IconURL": "https://www.google.com/favicon.ico",
+          "Alias": "@ai",
+          "Description": "Поиск в Google Режиме ИИ (udm=50) — изолируется без сохранения локальной истории SUTEMI"
+        },
+        {
+          "Name": "DuckDuckGo",
+          "URLTemplate": "https://duckduckgo.com/?q={searchTerms}&kl=ru-ru",
+          "Method": "GET",
+          "IconURL": "https://duckduckgo.com/favicon.ico",
+          "Alias": "@ddg",
+          "Description": "Приватный поиск DuckDuckGo",
+          "SuggestURLTemplate": "https://duckduckgo.com/ac/?q={searchTerms}&type=list"
+        },
+        {
+          "Name": "Brave Search",
+          "URLTemplate": "https://search.brave.com/search?q={searchTerms}",
+          "Method": "GET",
+          "IconURL": "https://search.brave.com/favicon.ico",
+          "Alias": "@brave",
+          "Description": "Независимый поиск Brave Search"
+        },
+        {
+          "Name": "Startpage",
+          "URLTemplate": "https://www.startpage.com/sp/search?query={searchTerms}&language=russian",
+          "Method": "GET",
+          "IconURL": "https://www.startpage.com/sp/cdn/favicons/favicon-32x32-gradient.png",
+          "Alias": "@sp",
+          "Description": "Результаты Google через приватный прокси Startpage"
+        },
+        {
+          "Name": "Яндекс",
+          "URLTemplate": "https://yandex.ru/search/?text={searchTerms}",
+          "Method": "GET",
+          "IconURL": "https://yandex.ru/favicon.ico",
+          "Alias": "@ya",
+          "Description": "Поиск Яндекса"
+        }
+      ]
+    },
     "FirefoxHome": {
       "Search": true,
       "TopSites": false,

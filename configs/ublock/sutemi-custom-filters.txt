@@ -1,11 +1,30 @@
-! SUTEMI — Custom uBlock Origin Filter Rules (Stage 2 / v0.2)
+! SUTEMI — Custom uBlock Origin Filter Rules (v0.5)
 ! Import or paste into: uBlock Origin Dashboard → My filters (Мои фильтры)
 ! Keep only the sections you want. All rules are plain cosmetic/static uBO filters.
+!
+! IMPORTANT: Never block gstatic.com, googleusercontent.com, encrypted-tbn*.gstatic.com,
+! or google.com/xjs/ — those are required for modern Google Search & Images layout/thumbnails.
 
-! === [anti-ai] Anti-AI suggestions & summary overlays ===
-! Note: community selectors evolve; update as sites change markup.
+! === [google-allowlist] Keep Google layout, icons, filter chips & consent functional ===
+! Prevents aggressive cookie-banner lists from hiding Google's SOCS consent or breaking dark layout.
+@@||www.google.com/xjs/$script,stylesheet,domain=www.google.com
+@@||www.gstatic.com^$script,stylesheet,image,font,domain=google.com|google.de|google.ru
+@@||encrypted-tbn0.gstatic.com^$image,domain=google.com|google.de|google.ru
+@@||encrypted-tbn1.gstatic.com^$image,domain=google.com|google.de|google.ru
+@@||encrypted-tbn2.gstatic.com^$image,domain=google.com|google.de|google.ru
+@@||encrypted-tbn3.gstatic.com^$image,domain=google.com|google.de|google.ru
+
+! === [anti-ai] Anti-AI suggestions & summary overlays (GitHub / Reddit) ===
+! Does NOT touch Google "Режим ИИ" (udm=50) tab, search bar icons, or filter chips.
 github.com##.js-copilot-task-oriented-assist
 reddit.com##shreddit-async-loader[bundlename*="answer"]
+
+! === [google-ai-overviews] Optional: hide Google AI Overviews ONLY (keep udm=50 tab!) ===
+! Disabled by default in SUTEMI Settings → Защита и фильтры.
+! Uncomment lines below only if you want to hide AI Overview summary cards on regular SERP:
+! google.*##div[data-attrid="SGE"]:upward(div.MjjYud)
+! google.*##div.hdzaWe:upward(div.MjjYud)
+! google.*##div[jsname="oQfbDd"]:has-text(/AI Overview|Обзор от ИИ|Übersicht mit KI/i)
 
 ! === [yt-shorts] YouTube Shorts blocker ===
 youtube.com##ytd-rich-section-renderer:has(a[href^="/shorts/"])

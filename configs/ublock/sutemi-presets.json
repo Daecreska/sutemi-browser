@@ -2,12 +2,20 @@
   "engine": "uBlock Origin",
   "extensionId": "uBlock0@raymondhill.net",
   "managementMode": "uBO-managed (user keeps full freedom under normal_installed; import sutemi-custom-filters.txt into uBO → My filters)",
+  "protectedHosts": [
+    "gstatic.com",
+    "googleusercontent.com",
+    "encrypted-tbn0.gstatic.com",
+    "encrypted-tbn1.gstatic.com",
+    "encrypted-tbn2.gstatic.com",
+    "encrypted-tbn3.gstatic.com"
+  ],
   "presets": [
     {
       "id": "cookie-banners",
       "category": "Раздражающие элементы",
       "title": "Блокировщик cookie-баннеров",
-      "description": "Скрывает уведомления о cookies и GDPR-оверлеи. При поломке сайта добавьте домен в исключения uBO.",
+      "description": "Скрывает уведомления о cookies и GDPR-оверлеи. На google.com добавлено исключение для системного согласия SOCS, чтобы не блокировать загрузку современного layout.",
       "uboListIds": ["easylist-cookies", "ublock-cookies-easylist"],
       "defaultEnabled": true
     },
@@ -30,11 +38,20 @@
     {
       "id": "anti-ai-suggestions",
       "category": "ИИ-элементы",
-      "title": "Анти-ИИ подсказки на сайтах",
-      "description": "Косметические правила uBO для скрытия навязчивых ИИ-помощников и сводок на популярных ресурсах.",
+      "title": "Анти-ИИ подсказки на сайтах (кроме Режима ИИ)",
+      "description": "Косметические правила uBO для скрытия навязчивых ИИ-помощников на GitHub и Reddit. Не затрагивает вкладку Google «Режим ИИ» (udm=50) и фильтры поиска.",
       "uboListIds": ["user-filters"],
       "customSection": "anti-ai",
       "defaultEnabled": true
+    },
+    {
+      "id": "google-ai-overviews",
+      "category": "ИИ-элементы",
+      "title": "Скрывать Google AI Overviews (Übersicht mit KI)",
+      "description": "Отдельный опциональный фильтр только для блока автосводок вверху обычной выдачи Google. НЕ скрывает и НЕ ломает вкладку «Режим ИИ» (udm=50).",
+      "uboListIds": ["user-filters"],
+      "customSection": "google-ai-overviews",
+      "defaultEnabled": false
     },
     {
       "id": "yt-shorts",

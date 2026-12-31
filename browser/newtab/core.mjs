@@ -3,7 +3,22 @@
  * Tested directly via `node --test browser/newtab/core.test.mjs`.
  */
 
+import {
+  GOOGLE_LANG_OPTIONS,
+  SEARCH_MODES,
+  buildSearchUrl,
+  getGoogleLangConfig,
+} from '../shared/search-ai.mjs';
+
+export { GOOGLE_LANG_OPTIONS, SEARCH_MODES };
+
 export const SEARCH_ENGINES = [
+  {
+    id: 'google',
+    name: 'Google',
+    short: 'GGL',
+    urlTemplate: 'https://www.google.com/search?q={query}&hl=ru',
+  },
   {
     id: 'duckduckgo',
     name: 'DuckDuckGo',
@@ -23,16 +38,22 @@ export const SEARCH_ENGINES = [
     urlTemplate: 'https://www.startpage.com/sp/search?query={query}',
   },
   {
-    id: 'google',
-    name: 'Google',
-    short: 'GGL',
-    urlTemplate: 'https://www.google.com/search?q={query}',
+    id: 'yandex',
+    name: 'Яндекс',
+    short: 'YDX',
+    urlTemplate: 'https://yandex.ru/search/?text={query}',
   },
   {
     id: 'wikipedia-ru',
     name: 'Википедия',
     short: 'WKP',
     urlTemplate: 'https://ru.wikipedia.org/w/index.php?search={query}',
+  },
+  {
+    id: 'custom',
+    name: 'Свой поисковик',
+    short: 'URL',
+    urlTemplate: '',
   },
 ];
 
@@ -44,7 +65,10 @@ export const DEFAULT_QUICK_LINKS = [
 ];
 
 export const DEFAULT_PREFS = {
-  engineId: 'duckduckgo',
+  engineId: 'google',
+  searchMode: 'all',
+  googleLang: 'ru',
+  customEngineUrl: '',
   showMascot: true,
   showStars: true,
   animationsPaused: false,
@@ -106,20 +130,35 @@ export function looksLikeUrl(raw) {
 
 /**
  * Resolves a search bar submission into a safe destination URL.
+ * Supports clean Google Search modes (`all`, `images` udm=2, `videos` udm=7, `ai` udm=50),
+ * Russian `hl=ru` default, zero partner attribution (`client=firefox-b-d` / `channel=entpr`),
+ * Yandex, and custom URL template.
  */
-export function resolveOmniboxTarget(raw, engineId = 'duckduckgo') {
+export function resolveOmniboxTarget(
+  raw,
+  engineId = 'google',
+  options = {},
+) {
   if (typeof raw !== 'string') return null;
   const trimmed = raw.trim();
   if (!trimmed) return null;
 
-  if (looksLikeUrl(trimmed)) {
+  const mode = SEARCH_MODES.some((m) => m.id === options?.mode) ? options.mode : 'all';
+  const lang = getGoogleLangConfig(options?.lang ?? 'ru').id;
+  const customTemplate = typeof options?.customTemplate === 'string' ? options.customTemplate.trim() : '';
+
+  if (mode !== 'ai' && looksLikeUrl(trimmed)) {
     const normalized = normalizeSafeUrl(trimmed);
     if (normalized) return normalized;
   }
 
-  const engine =
-    SEARCH_ENGINES.find((item) => item.id === engineId) ?? SEARCH_ENGINES[0];
-  return engine.urlTemplate.replace('{query}', encodeURIComponent(trimmed));
+  return buildSearchUrl({
+    query: trimmed,
+    engineId: SEARCH_ENGINES.some((e) => e.id === engineId) ? engineId : 'google',
+    mode,
+    lang,
+    customTemplate,
+  });
 }
 
 /**
@@ -215,6 +254,18 @@ export function mergePrefs(rawPrefs) {
 
   if (SEARCH_ENGINES.some((e) => e.id === rawPrefs.engineId)) {
     base.engineId = rawPrefs.engineId;
+  }
+  if (SEARCH_MODES.some((m) => m.id === rawPrefs.searchMode)) {
+    base.searchMode = rawPrefs.searchMode;
+  }
+  if (GOOGLE_LANG_OPTIONS.some((l) => l.id === rawPrefs.googleLang)) {
+    base.googleLang = rawPrefs.googleLang;
+  }
+  if (typeof rawPrefs.customEngineUrl === 'string') {
+    const trimmed = rawPrefs.customEngineUrl.trim();
+    if (/^https?:\/\//i.test(trimmed) && (trimmed.includes('{query}') || trimmed.includes('{searchTerms}'))) {
+      base.customEngineUrl = trimmed.slice(0, 512);
+    }
   }
   if (typeof rawPrefs.showMascot === 'boolean') base.showMascot = rawPrefs.showMascot;
   if (typeof rawPrefs.showStars === 'boolean') base.showStars = rawPrefs.showStars;

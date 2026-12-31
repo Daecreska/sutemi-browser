@@ -2,6 +2,16 @@
   "description": "Native Firefox Multi-Account Container presets for SUTEMI (privacy.userContext.enabled = true)",
   "containers": [
     {
+      "id": "ai-ephemeral",
+      "name": "ИИ (Без истории)",
+      "color": "toolbar",
+      "icon": "fingerprint",
+      "ephemeral": true,
+      "clearOnClose": true,
+      "isolateGoogleAccount": true,
+      "note": "Эфемерный изолированный контейнер для Режима ИИ (udm=50): без сохранения истории, форм, cookies, кэша и без привязки к основному Google-аккаунту"
+    },
+    {
       "id": "google",
       "name": "Google",
       "color": "blue",

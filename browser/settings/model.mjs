@@ -1,8 +1,35 @@
 /**
- * SUTEMI Stage 2 (v0.2) — Pure decoupled Settings, Privacy, Filters & Performance model.
+ * SUTEMI — Pure decoupled Settings, Google Hygiene, AI Mode, Privacy, Filters & Performance model.
  * Verified against Mozilla Firefox 162.0.2 preference names.
- * Generates real `user.js` overrides without dead prefs (no Do Not Track).
+ * Generates real `user.js` overrides without dead/removed prefs (no Do Not Track,
+ * no browser.tabs.remote.warmup.enabled, no lowered javascript.options.mem.high_water_mark).
  */
+
+import {
+  AI_MODE_SOURCES,
+  GOOGLE_LANG_OPTIONS,
+  MEMORY_PROFILES,
+  SITE_THEME_MODES,
+  SLEEP_IDLE_OPTIONS,
+  getAiPrivacyContract,
+  getGoogleLangConfig,
+  getMemoryProfile,
+  resolveContentColorSchemeOverride,
+  validateLocalAiEndpoint,
+} from '../shared/search-ai.mjs';
+
+export {
+  AI_MODE_SOURCES,
+  GOOGLE_LANG_OPTIONS,
+  MEMORY_PROFILES,
+  SITE_THEME_MODES,
+  SLEEP_IDLE_OPTIONS,
+  getAiPrivacyContract,
+  getGoogleLangConfig,
+  getMemoryProfile,
+  resolveContentColorSchemeOverride,
+  validateLocalAiEndpoint,
+};
 
 export const SETTINGS_SECTIONS = [
   { id: 'general', label: 'Общие', icon: 'sliders' },
@@ -11,9 +38,9 @@ export const SETTINGS_SECTIONS = [
   { id: 'tabs', label: 'Вкладки', icon: 'layers' },
   { id: 'filters', label: 'Защита и фильтры контента', icon: 'filter', banner: true },
   { id: 'privacy', label: 'Конфиденциальность и безопасность', icon: 'shield', banner: true },
-  { id: 'ai', label: 'ИИ-функции', icon: 'sparkle', banner: true },
-  { id: 'performance', label: 'Производительность и Игровой режим', icon: 'zap' },
-  { id: 'search', label: 'Поиск', icon: 'search' },
+  { id: 'ai', label: 'ИИ-функции и Режим ИИ', icon: 'sparkle', banner: true },
+  { id: 'performance', label: 'Память и производительность', icon: 'zap' },
+  { id: 'search', label: 'Поиск Google и движки', icon: 'search' },
   { id: 'extensions', label: 'Расширения', icon: 'puzzle' },
   { id: 'downloads', label: 'Загрузки', icon: 'download' },
   { id: 'updates', label: 'Приватность / Обновления', icon: 'refresh' },
@@ -35,11 +62,18 @@ export const DOH_PROVIDERS = [
   { id: 'custom', label: 'Свой DoH-URL', mode: 2, uri: '' },
 ];
 
-export const MEMORY_MODES = [
-  { id: 'off', label: 'Выключено (только вручную)', unloadOnLowMemory: false, idleMs: 0 },
-  { id: 'balanced', label: 'Сбалансированный (рекомендуется для 13,9 ГБ)', unloadOnLowMemory: true, idleMs: 300000 },
-  { id: 'aggressive', label: 'Агрессивный (экономия под игры)', unloadOnLowMemory: true, idleMs: 120000 },
-];
+/**
+ * Synced directly with MEMORY_PROFILES (`balanced`, `memory-saver`, `ultra-light`).
+ */
+export const MEMORY_MODES = MEMORY_PROFILES.map((profile) => ({
+  id: profile.id,
+  label: profile.label,
+  description: profile.description,
+  warning: profile.warning ?? null,
+  unloadOnLowMemory: profile.unloadOnLowMemory,
+  idleMinutes: profile.idleMinutes,
+  idleMs: profile.idleMinutes * 60000,
+}));
 
 export const HISTORY_LIMITS = [
   { id: '30', label: '30 дней', maxPages: 12000, ageDays: 30 },
@@ -123,6 +157,13 @@ export const AI_CHATBOT_PROVIDERS = [
 ];
 
 export const DEFAULT_SETTINGS = {
+  // Appearance & Site Theme
+  siteThemeMode: 'sync',
+  // Google Search Hygiene
+  googleSearchLang: 'ru',
+  googleStripPartnerParams: true,
+  googleUpgradeImagesUdm2: true,
+  googleWebcompatUa: false,
   // Privacy & Security
   gpcEnabled: true,
   queryStripping: true,
@@ -131,8 +172,9 @@ export const DEFAULT_SETTINGS = {
   ampRedirectNote: false,
   webrtcMode: 'default-route',
   spoofEnglish: false,
+  rfpEnabled: false,
   recallMode: 'private',
-  // Toggleable AI Controls (OFF by default, never hard-locked)
+  // Toggleable Firefox AI Controls (OFF by default, never hard-locked)
   aiMasterEnabled: false,
   aiFeatures: {
     translations: false,
@@ -146,6 +188,14 @@ export const DEFAULT_SETTINGS = {
   },
   aiChatbotProvider: 'none',
   aiCustomServerUrl: 'http://127.0.0.1:11434',
+  // Dedicated «Режим ИИ» (udm=50 isolated OR local Ollama/LM Studio)
+  aiModeSource: 'google-ai-mode',
+  aiNoHistory: true,
+  aiIsolateGoogleAccount: true,
+  aiClearOnTabClose: true,
+  aiAllowRemoteHttps: false,
+  hideGoogleAiOverviews: false,
+  // History & Permissions
   historyRetention: '90',
   clearOnShutdown: false,
   pushEnabled: false,
@@ -157,12 +207,15 @@ export const DEFAULT_SETTINGS = {
   dohProvider: 'system',
   dohCustomUri: '',
   safeBrowsingEnabled: true,
-  // Tabs & Appearance
+  // Tabs
   verticalTabs: false,
   compactChrome: true,
-  // Performance & Game mode (AMD Radeon iGPU + 13.9 GB usable RAM)
-  memoryMode: 'balanced',
-  bfcacheViewers: 4,
+  // Performance & RAM savings (AMD Radeon iGPU + 13.9 GB usable RAM)
+  memoryMode: 'memory-saver',
+  sleepIdleMinutes: 5,
+  allowPinnedUnload: false,
+  disableAccessibility: false,
+  bfcacheViewers: 0,
   disablePrefetch: true,
   hwVideoDecode: true,
   hwAccelEnabled: true,
@@ -221,22 +274,55 @@ export function formatPrefValue(value) {
 }
 
 /**
- * Exports real Firefox 162.0.2 `user.js` preferences from the current Settings state.
- * Never emits dead Do Not Track prefs.
+ * Exports verified Firefox 162.0.2 `user.js` preferences from the current Settings state.
+ * Never emits dead/removed prefs (`privacy.donottrackheader.enabled`,
+ * `browser.tabs.remote.warmup.enabled`, lowered `javascript.options.mem.high_water_mark`).
  */
-export function buildUserJsOverrides(state) {
+export function buildUserJsOverrides(state, sutemiThemeId = 'dark') {
   const s = { ...DEFAULT_SETTINGS, ...(state || {}) };
+  const colorSchemeOverride = resolveContentColorSchemeOverride(s.siteThemeMode, sutemiThemeId);
+  const langCfg = getGoogleLangConfig(s.googleSearchLang);
+  const rfpOn = Boolean(s.rfpEnabled);
+  const profile = getMemoryProfile(s.memoryMode);
+  const idleMinutes = Number.isFinite(Number(s.sleepIdleMinutes))
+    ? Math.max(0, Math.min(240, Math.round(Number(s.sleepIdleMinutes))))
+    : profile.idleMinutes;
+
   const lines = [
     '// SUTEMI — Exported user.js overrides (Firefox 162.0.2)',
-    '// Place in your Firefox/Zen profile folder and restart.',
-    '// Note: Do Not Track was removed in Firefox 135; GPC is used instead.',
+    '// Place in your SUTEMI/Firefox profile folder and restart.',
+    '// Note: Do Not Track (removed in FF135) and browser.tabs.remote.warmup.enabled are excluded.',
     '',
+    '// --- Theme & Dark Anti-Flash ---',
+    `user_pref("ui.systemUsesDarkTheme", ${colorSchemeOverride === 1 ? 0 : 1});`,
+    `user_pref("layout.css.prefers-color-scheme.content-override", ${colorSchemeOverride});`,
+    'user_pref("browser.display.background_color.dark", "#0b0d11");',
+    '',
+    '// --- Language & Google Search Hygiene ---',
+  ];
+
+  if (langCfg.acceptLanguages && !s.spoofEnglish) {
+    lines.push(`user_pref("intl.accept_languages", ${JSON.stringify(langCfg.acceptLanguages)});`);
+  }
+  lines.push(
+    `user_pref("privacy.spoof_english", ${s.spoofEnglish ? 2 : 0});`,
+    `user_pref("sutemi.google.search.lang", ${JSON.stringify(langCfg.id)});`,
+    `user_pref("sutemi.google.search.stripPartnerParams", ${formatPrefValue(Boolean(s.googleStripPartnerParams))});`,
+    `user_pref("sutemi.google.search.upgradeTbmIschToUdm2", ${formatPrefValue(Boolean(s.googleUpgradeImagesUdm2))});`,
+    `user_pref("sutemi.google.search.webcompatUa", ${formatPrefValue(Boolean(s.googleWebcompatUa))});`,
+    `user_pref("sutemi.google.search.hideAiOverviews", ${formatPrefValue(Boolean(s.hideGoogleAiOverviews))});`,
+    '',
+    '// --- Privacy & Fingerprinting Protection ---',
+    `user_pref("privacy.resistFingerprinting", ${formatPrefValue(rfpOn)});`,
+    `user_pref("privacy.resistFingerprinting.pbMode", ${formatPrefValue(rfpOn)});`,
+    `user_pref("privacy.fingerprintingProtection", ${formatPrefValue(!rfpOn)});`,
+    `user_pref("privacy.fingerprintingProtection.pbmode", ${formatPrefValue(!rfpOn)});`,
+    `user_pref("privacy.fingerprintingProtection.overrides", "+AllTargets,-CSSPrefersColorScheme,-FrameRate,-JSDateTimeUTC,-CanvasRandomization");`,
     `user_pref("privacy.globalprivacycontrol.enabled", ${formatPrefValue(Boolean(s.gpcEnabled))});`,
     `user_pref("privacy.query_stripping.enabled", ${formatPrefValue(Boolean(s.queryStripping))});`,
     `user_pref("privacy.query_stripping.enabled.pbmode", ${formatPrefValue(Boolean(s.queryStripping))});`,
     `user_pref("privacy.bounceTrackingProtection.mode", ${s.bounceTracking ? 1 : 0});`,
     `user_pref("network.http.referer.XOriginTrimmingPolicy", ${s.refererTrimming ? 2 : 0});`,
-    `user_pref("privacy.spoof_english", ${s.spoofEnglish ? 2 : 0});`,
     `user_pref("dom.push.enabled", ${formatPrefValue(Boolean(s.pushEnabled))});`,
     `user_pref("privacy.userContext.enabled", ${formatPrefValue(Boolean(s.containersEnabled))});`,
     `user_pref("privacy.userContext.ui.enabled", ${formatPrefValue(Boolean(s.containersEnabled))});`,
@@ -248,12 +334,29 @@ export function buildUserJsOverrides(state) {
     `user_pref("privacy.sanitize.sanitizeOnShutdown", ${formatPrefValue(Boolean(s.clearOnShutdown))});`,
     `user_pref("browser.safebrowsing.malware.enabled", ${formatPrefValue(Boolean(s.safeBrowsingEnabled))});`,
     `user_pref("browser.safebrowsing.phishing.enabled", ${formatPrefValue(Boolean(s.safeBrowsingEnabled))});`,
-  ];
+  );
 
   // WebRTC mode
   const webrtc = WEBRTC_MODES.find((m) => m.id === s.webrtcMode) ?? WEBRTC_MODES[1];
   for (const [key, val] of Object.entries(webrtc.prefs)) {
     lines.push(`user_pref("${key}", ${formatPrefValue(val)});`);
+  }
+
+  // Dedicated AI Mode (udm=50 isolated OR local Ollama/LM Studio)
+  const localValidation = validateLocalAiEndpoint(s.aiCustomServerUrl || '', {
+    allowRemoteHttps: Boolean(s.aiAllowRemoteHttps),
+  });
+  lines.push(
+    '',
+    '// --- SUTEMI AI Mode (ephemeral container / local Ollama) ---',
+    `user_pref("sutemi.aiMode.source", ${JSON.stringify(String(s.aiModeSource || 'google-ai-mode'))});`,
+    `user_pref("sutemi.aiMode.noHistory", ${formatPrefValue(Boolean(s.aiNoHistory))});`,
+    `user_pref("sutemi.aiMode.isolateGoogleAccount", ${formatPrefValue(Boolean(s.aiIsolateGoogleAccount))});`,
+    `user_pref("sutemi.aiMode.clearOnTabClose", ${formatPrefValue(Boolean(s.aiClearOnTabClose))});`,
+    `user_pref("sutemi.aiMode.allowRemoteHttps", ${formatPrefValue(Boolean(s.aiAllowRemoteHttps))});`,
+  );
+  if (localValidation.ok && localValidation.url) {
+    lines.push(`user_pref("sutemi.aiMode.localEndpoint", ${JSON.stringify(localValidation.url)});`);
   }
 
   // AI Controls (Firefox 162.0.2 — OFF by default, unlocked and toggleable)
@@ -265,6 +368,8 @@ export function buildUserJsOverrides(state) {
     (feat.sidebarChatbot || feat.linkPreviewKeyPoints || feat.smartTabGroups || feat.pdfjsAltText || feat.smartWindow);
 
   lines.push(
+    '',
+    '// --- Firefox 162.0.2 AIControls (unlocked) ---',
     `user_pref("browser.ai.control.default", ${formatPrefValue(master ? 'available' : 'blocked')});`,
     `user_pref("browser.ai.control.sidebarChatbot", ${formatPrefValue(ctrl(feat.sidebarChatbot))});`,
     `user_pref("browser.ai.control.linkPreviewKeyPoints", ${formatPrefValue(ctrl(feat.linkPreviewKeyPoints))});`,
@@ -288,8 +393,10 @@ export function buildUserJsOverrides(state) {
   if (master && feat.sidebarChatbot) {
     const provider = AI_CHATBOT_PROVIDERS.find((p) => p.id === s.aiChatbotProvider);
     const providerUrl =
-      provider?.id === 'custom-local' ? (s.aiCustomServerUrl || '').trim() : provider?.url || '';
-    if (/^https?:\/\//i.test(providerUrl)) {
+      provider?.id === 'custom-local'
+        ? (localValidation.ok ? localValidation.url : '')
+        : provider?.url || '';
+    if (providerUrl && /^https?:\/\//i.test(providerUrl)) {
       lines.push(`user_pref("browser.ml.chat.provider", ${JSON.stringify(providerUrl)});`);
     }
   }
@@ -306,21 +413,49 @@ export function buildUserJsOverrides(state) {
     lines.push(`user_pref("network.trr.uri", ${JSON.stringify(dohUri)});`);
   }
 
-  // Tabs & Performance (AMD Radeon iGPU / 13.9 GB usable RAM)
-  const mem = MEMORY_MODES.find((m) => m.id === s.memoryMode) ?? MEMORY_MODES[1];
+  // Tabs & Verified Memory Profile
   lines.push(
-    `user_pref("sidebar.revamp", true);`,
+    '',
+    `// --- Memory Profile: ${profile.id} (Sleeping Tabs: ${idleMinutes} min) ---`,
+    'user_pref("sidebar.revamp", true);',
     `user_pref("sidebar.verticalTabs", ${formatPrefValue(Boolean(s.verticalTabs))});`,
-    `user_pref("browser.tabs.unloadOnLowMemory", ${formatPrefValue(mem.unloadOnLowMemory)});`,
-    `user_pref("browser.tabs.min_inactive_duration_before_unload", ${mem.idleMs || 600000});`,
-    `user_pref("browser.sessionhistory.max_total_viewers", ${Number(s.bfcacheViewers) || 0});`,
-    `user_pref("network.dns.disablePrefetch", ${formatPrefValue(Boolean(s.disablePrefetch))});`,
-    `user_pref("network.prefetch-next", ${formatPrefValue(!s.disablePrefetch)});`,
-    `user_pref("network.http.speculative-parallel-limit", ${s.disablePrefetch ? 0 : 6});`,
-    `user_pref("media.hardware-video-decoding.enabled", ${formatPrefValue(Boolean(s.hwVideoDecode))});`,
-    `user_pref("layers.acceleration.disabled", ${formatPrefValue(!s.hwAccelEnabled)});`,
-    `// Note: Windows 11 Recall mode ("${s.recallMode}") requires patch 0007-win11-recall-block.`,
+    `user_pref("sutemi.memory.profile", ${JSON.stringify(profile.id)});`,
+    `user_pref("sutemi.sleepingTabs.idleMinutes", ${idleMinutes});`,
+    `user_pref("sutemi.sleepingTabs.allowPinnedUnload", ${formatPrefValue(Boolean(s.allowPinnedUnload))});`,
+    `user_pref("sutemi.sleepingTabs.whitelist", ${JSON.stringify(JSON.stringify(Array.isArray(s.sleepWhitelist) ? s.sleepWhitelist : DEFAULT_SETTINGS.sleepWhitelist))});`,
   );
+
+  const memPrefs = { ...profile.prefs };
+  if (idleMinutes > 0) {
+    memPrefs['browser.tabs.min_inactive_duration_before_unload'] = idleMinutes * 60000;
+  } else {
+    memPrefs['browser.tabs.unloadOnLowMemory'] = false;
+  }
+  if (Number.isFinite(Number(state?.bfcacheViewers))) {
+    memPrefs['browser.sessionhistory.max_total_viewers'] = Math.max(0, Math.min(8, Math.round(Number(state.bfcacheViewers))));
+  }
+  if (typeof state?.disablePrefetch === 'boolean') {
+    const off = state.disablePrefetch;
+    memPrefs['network.dns.disablePrefetch'] = off;
+    memPrefs['network.dns.disablePrefetchFromHTTPS'] = off;
+    memPrefs['network.prefetch-next'] = !off;
+    memPrefs['network.predictor.enabled'] = !off;
+    memPrefs['network.predictor.enable-prefetch'] = !off;
+    memPrefs['network.http.speculative-parallel-limit'] = off ? 0 : 6;
+  }
+  if (typeof state?.hwVideoDecode === 'boolean') {
+    memPrefs['media.hardware-video-decoding.enabled'] = state.hwVideoDecode;
+  }
+
+  for (const [key, val] of Object.entries(memPrefs)) {
+    lines.push(`user_pref("${key}", ${formatPrefValue(val)});`);
+  }
+
+  lines.push(`user_pref("layers.acceleration.disabled", ${formatPrefValue(!s.hwAccelEnabled)});`);
+  if (s.disableAccessibility) {
+    lines.push('user_pref("accessibility.force_disabled", 1);');
+  }
+  lines.push(`// Note: Windows 11 Recall mode ("${s.recallMode}") requires patch 0007-win11-recall-block.`);
 
   return lines.join('\n') + '\n';
 }
