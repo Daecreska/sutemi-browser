@@ -105,7 +105,7 @@ body[data-stars="false"] .nt-starfield {
   position: absolute;
   width: 120px;
   height: 1px;
-  background: linear-gradient(90deg, transparent, var(--sutemi-star-color, #eef2fa));
+  background: linear-gradient(90deg, transparent, var(--sutemi-accent, #9aa7c2));
   opacity: 0;
   transform: rotate(-32deg);
   animation: sutemi-meteor 9.5s ease-out infinite;
@@ -131,8 +131,8 @@ body[data-meteors="false"] .nt-meteor {
   100% { opacity: 0; transform: translate3d(-210px, 132px, 0) rotate(-32deg); }
 }
 
-/* Optional lightweight cursor star trail */
-.nt-cursor-layer {
+/* Foreground subtle particles (z-index: 2 — IN FRONT of transparent character cutouts) */
+.nt-particles-front {
   position: fixed;
   inset: 0;
   pointer-events: none;
@@ -140,30 +140,120 @@ body[data-meteors="false"] .nt-meteor {
   overflow: hidden;
 }
 
-.nt-trail-dot {
-  position: fixed;
+body[data-particles="off"] .nt-particles-front {
+  display: none;
+}
+
+.nt-fp {
+  position: absolute;
+  top: -16px;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: sutemi-drift 14s linear infinite;
+}
+
+body[data-particles="dust"] .nt-fp {
+  width: 3px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--sutemi-accent, #b4a0f5);
+  animation-name: sutemi-dust;
+}
+
+body[data-particles="petals"] .nt-fp {
+  width: 7px;
+  height: 4px;
+  border-radius: 70% 10% 70% 10%;
+  background: var(--sutemi-accent, #b4a0f5);
+  animation-name: sutemi-petal;
+}
+
+body[data-particles="snow"] .nt-fp {
   width: 4px;
   height: 4px;
   border-radius: 999px;
   background: var(--sutemi-star-color, #edf1fa);
+  animation-name: sutemi-snow;
+}
+
+.nt-fp--1 { left: 8%; animation-duration: 15s; animation-delay: -2s; }
+.nt-fp--2 { left: 19%; animation-duration: 18s; animation-delay: -7s; }
+.nt-fp--3 { left: 31%; animation-duration: 14s; animation-delay: -4s; }
+.nt-fp--4 { left: 42%; animation-duration: 20s; animation-delay: -11s; }
+.nt-fp--5 { left: 54%; animation-duration: 16s; animation-delay: -1s; }
+.nt-fp--6 { left: 65%; animation-duration: 19s; animation-delay: -9s; }
+.nt-fp--7 { left: 74%; animation-duration: 13s; animation-delay: -5s; }
+.nt-fp--8 { left: 82%; animation-duration: 17s; animation-delay: -12s; }
+.nt-fp--9 { left: 91%; animation-duration: 15s; animation-delay: -3s; }
+.nt-fp--10 { left: 26%; animation-duration: 21s; animation-delay: -14s; }
+
+@keyframes sutemi-dust {
+  0% { transform: translate3d(0, 0, 0) scale(0.7); opacity: 0; }
+  15% { opacity: 0.34; }
+  50% { transform: translate3d(22px, 50vh, 0) scale(1.05); opacity: 0.22; }
+  85% { opacity: 0.28; }
+  100% { transform: translate3d(-14px, 106vh, 0) scale(0.8); opacity: 0; }
+}
+
+@keyframes sutemi-petal {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
+  12% { opacity: 0.42; }
+  50% { transform: translate3d(42px, 52vh, 0) rotate(130deg); opacity: 0.34; }
+  100% { transform: translate3d(-18px, 106vh, 0) rotate(260deg); opacity: 0; }
+}
+
+@keyframes sutemi-snow {
+  0% { transform: translate3d(0, 0, 0); opacity: 0; }
+  10% { opacity: 0.46; }
+  50% { transform: translate3d(-18px, 52vh, 0); opacity: 0.38; }
+  100% { transform: translate3d(16px, 106vh, 0); opacity: 0; }
+}
+
+/* Fixed 14-node reusable cursor star trail (zero createElement/remove on mousemove) */
+.nt-cursor-layer {
+  position: fixed;
+  inset: 0;
   pointer-events: none;
-  transform: translate(-50%, -50%) scale(1);
-  opacity: 0.75;
-  animation: sutemi-trail-fade 560ms ease-out forwards;
+  z-index: 3;
+  overflow: hidden;
+}
+
+.nt-trail-dot {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--sutemi-accent, #edf1fa);
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, opacity;
+  transform: translate3d(-9999px, -9999px, 0) scale(1);
+}
+
+.nt-trail-dot.is-active {
+  animation: sutemi-trail-fade 520ms ease-out forwards;
 }
 
 @keyframes sutemi-trail-fade {
-  0% { opacity: 0.75; transform: translate(-50%, -50%) scale(1); }
-  100% { opacity: 0; transform: translate(-50%, -50%) scale(0.15) translateY(8px); }
+  0% { opacity: 0.72; }
+  100% { opacity: 0; }
 }
 
 body[data-paused="true"] .nt-star,
-body[data-paused="true"] .nt-meteor {
+body[data-paused="true"] .nt-meteor,
+body[data-paused="true"] .nt-fp,
+body[data-paused="true"] .nt-mascot-breathe {
   animation-play-state: paused !important;
+}
+
+body[data-paused="true"] .nt-star {
   opacity: 0.25;
 }
 
-body[data-paused="true"] .nt-meteor {
+body[data-paused="true"] .nt-meteor,
+body[data-paused="true"] .nt-fp {
   opacity: 0;
 }
 
@@ -196,6 +286,35 @@ body[data-mascot="false"] .nt-mascot-pane {
   background: var(--sutemi-bg-deep, #07080b);
 }
 
+/* Transparent PNG/WebP cutouts let stars/meteors pass BEHIND the character */
+body[data-mascot-alpha="true"] .nt-mascot-pane {
+  background: transparent;
+}
+
+.nt-mascot-parallax {
+  position: absolute;
+  inset: -10px;
+  transform: translate3d(var(--nt-px, 0px), var(--nt-py, 0px), 0);
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.nt-mascot-breathe {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-origin: center bottom;
+}
+
+body[data-breathing="true"] .nt-mascot-breathe {
+  animation: sutemi-breathe 8s ease-in-out infinite;
+}
+
+@keyframes sutemi-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.015); }
+}
+
 .nt-mascot-image {
   width: 100%;
   height: 100%;
@@ -203,6 +322,23 @@ body[data-mascot="false"] .nt-mascot-pane {
   object-position: center;
   display: block;
   user-select: none;
+}
+
+body[data-mascot-alpha="true"] .nt-mascot-image {
+  object-fit: contain;
+  object-position: center bottom;
+}
+
+.nt-mascot-image--closed {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 70ms linear;
+}
+
+.nt-mascot-image--closed.is-shown {
+  opacity: 1;
 }
 
 .nt-mascot-image[data-default-art="true"] {
@@ -253,6 +389,10 @@ body[data-mascot="false"] .nt-mascot-pane {
   inset: 0;
   background: linear-gradient(90deg, rgba(var(--sutemi-bg-rgb, 11, 13, 17), 0) 58%, var(--sutemi-bg-deep, #07080b) 100%);
   pointer-events: none;
+}
+
+body[data-mascot-alpha="true"] .nt-mascot-scrim {
+  opacity: 0.35;
 }
 
 .nt-content {
@@ -736,6 +876,86 @@ body[data-mascot="false"] .nt-mascot-pane {
 
 .nt-file-btn { display: inline-flex; align-items: center; cursor: pointer; }
 
+/* Character packs fieldset inside customize dialog */
+.nt-pack-box {
+  margin: 0;
+  padding: 12px;
+  border-radius: var(--sutemi-radius-sm, 8px);
+  border: 1px solid var(--sutemi-border, rgba(255, 255, 255, 0.1));
+  background: var(--sutemi-bg, #0b0d11);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.nt-pack-box legend {
+  padding-inline: 6px;
+  font-size: 0.76rem;
+  color: var(--sutemi-text-secondary, #a1a9b8);
+}
+
+.nt-pack-name-input {
+  flex: 1;
+  min-width: 140px;
+  padding: 7px 10px;
+  border-radius: var(--sutemi-radius-sm, 8px);
+  border: 1px solid var(--sutemi-border, rgba(255, 255, 255, 0.12));
+  background: var(--sutemi-surface, #11141c);
+  color: var(--sutemi-text-primary, #f1f3f7);
+  font-size: 0.82rem;
+}
+
+.nt-pack-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+.nt-pack-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--sutemi-radius-sm, 8px);
+  border: 1px solid var(--sutemi-border-subtle, rgba(255, 255, 255, 0.08));
+  background: var(--sutemi-surface, #11141c);
+}
+
+.nt-pack-row.is-active {
+  border-color: var(--sutemi-accent, #b4a0f5);
+}
+
+.nt-pack-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 0.8rem;
+}
+
+.nt-pack-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  border: 1px solid var(--sutemi-border-strong, rgba(255, 255, 255, 0.2));
+}
+
+.nt-pack-hint {
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  color: var(--sutemi-text-muted, #70798a);
+}
+
+.nt-pack-hint code {
+  font-family: var(--sutemi-font-mono, monospace);
+  color: var(--sutemi-text-secondary, #a1a9b8);
+}
+
 .nt-error {
   margin: 0;
   font-size: 0.8rem;
@@ -981,14 +1201,18 @@ body[data-mascot="false"] .nt-mascot-pane {
 @media (prefers-reduced-motion: reduce) {
   .nt-star,
   .nt-meteor,
+  .nt-fp,
+  .nt-mascot-breathe,
   .nt-blink-lid,
   .nt-trail-dot {
     animation: none !important;
   }
   .nt-star { opacity: 0.2; }
   .nt-meteor,
+  .nt-particles-front,
   .nt-cursor-layer,
   .nt-splash { display: none !important; }
+  .nt-mascot-parallax { transform: none !important; transition: none !important; }
   .nt-tile,
   .nt-search,
   .nt-search-submit,

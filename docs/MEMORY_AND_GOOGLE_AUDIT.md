@@ -138,3 +138,18 @@ powershell -ExecutionPolicy Bypass -File scripts\measure-ram.ps1 -ProcessName fi
 - `about:processes` — реальное потребление ОЗУ и CPU по каждой вкладке и расширению.
 - `about:unloads` — ручная выгрузка фоновых вкладок и приоритеты выгрузки.
 - `about:memory` — детальная карта памяти и кнопка `Minimize memory usage`.
+
+---
+
+## 5. Дополнительные оптимизации (ОЗУ, VRAM и вес сборки)
+
+- **`widget.windows.window_occlusion_tracking.enabled = true`** — включено в `sutemi-defaults.js`, `user.js` и всех 3 профилях `MEMORY_PROFILES` (`browser/shared/search-ai.mjs`). На Windows 11 приостанавливает композитинг полностью перекрытых фоновых окон браузера, экономя CPU, shared VRAM (2 ГБ AMD Radeon) и ОЗУ.
+- **`dom.push.enabled = false`** — уже отключено по умолчанию в `sutemi-defaults.js` и `user.js`.
+- **Выгрузка неактивных групп/воркспейсов (`SutemiSleepingTabs.sys.mjs` → `unloadInactiveGroups(win)`):** выгружает незащищённые вкладки в свёрнутых/неактивных группах (`tab.group`) и неактивных контейнерах (`tab.userContextId`), сохраняя все инварианты безопасности (активная вкладка, звук, PiP, WebRTC, формы, закреплённые, whitelist). Доступно через `win.SutemiBridge.unloadInactiveGroups()`.
+- **YouTube Ambient Mode (`configs/ublock/sutemi-custom-filters.txt` + `sutemi-presets.json`):** опциональный пресет `yt-ambient-mode` (`defaultEnabled: false`) скрывает размытый GPU-шейдер `#cinematics` / `ytd-cinematic-container-renderer`, снижая нагрузку на shared VRAM.
+- **Упаковка `zip` vs `7z/LZMA2` vs `zstd` (честная оценка для `installer/src-tauri`):**
+  - Текущий Rust-установщик (`installer/src-tauri/Cargo.toml`) использует crate `zip` (`features = ["deflate"]`) и проверяет SHA-256.
+  - В `.github/workflows/build-windows.yml` добавлена двойная упаковка: `sutemi-win64-portable.zip` (гарантированно совместим с текущим `sutemi-setup.exe`) **и** solid LZMA2 `sutemi-win64-portable.7z` (`-m0=lzma2 -mx=9 -ms=on`) с выводом точного размера до/после в MiB и байтах и `%` экономии, плюс SHA-256 для обоих архивов.
+  - Переключение самого `installer/src-tauri` на pure-Rust `sevenz-rust` (`.7z`/LZMA2) или `zstd` намеренно **не выполнено вслепую**, так как в этом Linux-контейнере невозможно собрать и протестировать Windows MSVC-бинарник через `cargo test`/`cargo build --release`. Реальный выигрыш размера будет напечатан в логе первого запуска `build-windows.yml`.
+- **Локали и тяжёлые ассеты:** исходники Firefox `162.0.2` собираются с базовой локалью `en-US` (лишние 100+ языковых пакетов не упаковываются); в `browser/`, `branding/`, `configs/` нет закоммиченных PNG/JPG/GIF/MP4 — `build-windows.yml` дополнительно вырезает `*.test.mjs` из `sutemi-ui` и валит сборку при случайном попадании растровых/видео файлов в `sutemi-ui`.
+

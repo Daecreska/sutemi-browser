@@ -51,3 +51,10 @@ youtube.com##ytd-grid-video-renderer:has(.badge-style-type-members-only)
 ! === [yt-playables] YouTube Playables ===
 youtube.com##ytd-rich-section-renderer:has(a[href^="/playables"])
 youtube.com##ytd-guide-entry-renderer:has(a[href^="/playables"])
+
+! === [yt-ambient-mode] Optional: disable YouTube Ambient Mode (saves shared VRAM on AMD Radeon iGPU) ===
+! Uncomment below (or toggle Ambient Mode off inside YouTube player gear icon) to disable blurred GPU shader backdrop:
+! youtube.com###cinematics
+! youtube.com##ytd-cinematic-container-renderer
+! youtube.com###cinematics-container
+

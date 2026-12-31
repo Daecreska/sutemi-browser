@@ -127,7 +127,7 @@ if (series && (!Array.isArray(series.patches) || series.patches.length === 0)) {
 const uboPresets = readJson('configs/ublock/sutemi-presets.json');
 if (uboPresets) {
   const ids = new Set((uboPresets.presets ?? []).map((p) => p.id));
-  for (const requiredId of ['cookie-banners', 'fanboy-annoyances', 'anti-ai-suggestions', 'yt-shorts', 'yt-autodub', 'yt-end-elements', 'yt-members-only', 'yt-playables']) {
+  for (const requiredId of ['cookie-banners', 'fanboy-annoyances', 'anti-ai-suggestions', 'yt-shorts', 'yt-autodub', 'yt-end-elements', 'yt-members-only', 'yt-playables', 'yt-ambient-mode']) {
     if (!ids.has(requiredId)) errors.push(`sutemi-presets.json: missing filter preset "${requiredId}"`);
   }
 }
@@ -171,6 +171,7 @@ const requiredPrefs = [
   ['dom.push.enabled', 'false'],
   ['privacy.userContext.enabled', 'true'],
   ['media.hardware-video-decoding.enabled', 'true'],
+  ['widget.windows.window_occlusion_tracking.enabled', 'true'],
   ['dom.ipc.processPrelaunch.enabled', 'false'],
   ['browser.tabs.unloadOnLowMemory', 'true'],
   ['browser.tabs.min_inactive_duration_before_unload', '300000'],
@@ -387,6 +388,8 @@ const requiredFiles = [
   'browser/chrome/userContent.css',
   'browser/shared/state.mjs',
   'browser/shared/state.test.mjs',
+  'browser/shared/character-packs.mjs',
+  'browser/shared/character-packs.test.mjs',
   'browser/shared/search-ai.mjs',
   'browser/shared/search-ai.test.mjs',
   'browser/modules/SutemiSearchAi.sys.mjs',

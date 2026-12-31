@@ -247,8 +247,8 @@ function renderSidebar() {
 
 function renderThemePicker() {
   const { card, rows } = makeCard(
-    'Тема оформления (4 темы на CSS-переменных)',
-    'Мгновенно синхронизируется с главной страницей SUTEMI New Tab.',
+    'Тема оформления (5 тем на CSS-переменных)',
+    'Мгновенно синхронизируется с главной страницей SUTEMI New Tab, включая Midnight Lavender (#b4a0f5).',
   );
   const grid = el('div', 'st-theme-grid');
   for (const t of THEMES) {

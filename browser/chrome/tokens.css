@@ -114,6 +114,31 @@
   --sutemi-mascot-filter: grayscale(1) contrast(1.1);
 }
 
+[data-theme="midnight-lavender"] {
+  --sutemi-bg-deep: #07080b;
+  --sutemi-bg: #0a0b10;
+  --sutemi-sidebar-bg: #08090e;
+  --sutemi-surface: #11131b;
+  --sutemi-surface-elevated: #171a25;
+  --sutemi-surface-hover: #202434;
+  --sutemi-surface-active: #282d40;
+  --sutemi-bg-rgb: 10, 11, 16;
+  --sutemi-border-subtle: rgba(180, 160, 245, 0.08);
+  --sutemi-border: rgba(180, 160, 245, 0.14);
+  --sutemi-border-strong: rgba(180, 160, 245, 0.28);
+  --sutemi-text-primary: #f0eef7;
+  --sutemi-text-secondary: #aaa5bd;
+  --sutemi-text-muted: #747088;
+  --sutemi-ink-inverse: #090a10;
+  --sutemi-accent: #b4a0f5;
+  --sutemi-accent-soft: rgba(180, 160, 245, 0.16);
+  --sutemi-star-color: #dcd3fa;
+  --sutemi-cta-bg: #b4a0f5;
+  --sutemi-cta-hover: #c6b6f8;
+  --sutemi-scrim-color: rgba(7, 8, 11, 0.76);
+  --sutemi-mascot-filter: brightness(0.96) contrast(1.04) saturate(0.9);
+}
+
 [data-theme="light"] {
   --sutemi-bg-deep: #f4f5f7;
   --sutemi-bg: #f8f9fb;

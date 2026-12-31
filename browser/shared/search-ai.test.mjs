@@ -99,6 +99,7 @@ test('validateLocalAiEndpoint enforces loopback by default and HTTPS when remote
 
 test('resolveContentColorSchemeOverride and AI privacy contract are accurate and honest', () => {
   assert.equal(resolveContentColorSchemeOverride('sync', 'dark'), 0);
+  assert.equal(resolveContentColorSchemeOverride('sync', 'midnight-lavender'), 0);
   assert.equal(resolveContentColorSchemeOverride('sync', 'anime-night'), 0);
   assert.equal(resolveContentColorSchemeOverride('sync', 'monochrome'), 0);
   assert.equal(resolveContentColorSchemeOverride('sync', 'light'), 1);

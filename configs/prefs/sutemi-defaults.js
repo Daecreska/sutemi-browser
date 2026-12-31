@@ -245,6 +245,7 @@ pref("gfx.canvas.accelerated.cache-size", 128);
 pref("gfx.content.skia-font-cache-size", 16);
 pref("media.hardware-video-decoding.enabled", true);
 pref("gfx.webrender.all", true);
+pref("widget.windows.window_occlusion_tracking.enabled", true);
 
 // Disable speculative network prefetch & hidden page thumbnail capture
 pref("browser.pagethumbnails.capturing_disabled", true);

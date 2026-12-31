@@ -658,15 +658,41 @@ jobs:
           Copy-Item -Path "configs\updates\*" -Destination "$binDir\sutemi-ui\configs\updates" -Recurse -Force
           Copy-Item -Path "configs\prefs\user.js" -Destination "$binDir\sutemi-ui\user.js" -Force
 
-          $archive = Join-Path $PWD "out\sutemi-win64-portable.zip"
-          if (Test-Path $archive) { Remove-Item $archive -Force }
-          7z a -tzip -mx=5 "$archive" "$binDir\*" | Out-Null
-          if ($LASTEXITCODE -ne 0) {
-            throw "7z packaging failed with exit code $LASTEXITCODE"
+          # Keep bundle lean: strip unit test files & fail if unexpected heavy raster assets slipped into sutemi-ui
+          Get-ChildItem -Path "$binDir\sutemi-ui" -Recurse -Filter "*.test.mjs" | Remove-Item -Force
+          $strayRaster = Get-ChildItem -Path "$binDir\sutemi-ui" -Recurse -Include "*.png","*.jpg","*.jpeg","*.gif","*.mp4"
+          if ($strayRaster) {
+            $strayList = ($strayRaster | Select-Object -ExpandProperty FullName) -join "; "
+            throw "Unexpected heavy raster/video assets inside sutemi-ui: $strayList"
           }
 
-          $hash = (Get-FileHash -Path $archive -Algorithm SHA256).Hash.ToLower()
-          "$hash  sutemi-win64-portable.zip" | Out-File -FilePath "out\SHA256SUMS.txt" -Encoding ascii
+          # 1) Standard deflate ZIP (guaranteed compatibility with current installer/src-tauri using `zip` crate)
+          $archiveZip = Join-Path $PWD "out\sutemi-win64-portable.zip"
+          if (Test-Path $archiveZip) { Remove-Item $archiveZip -Force }
+          7z a -tzip -mx=5 "$archiveZip" "$binDir\*" | Out-Null
+          if ($LASTEXITCODE -ne 0) {
+            throw "7z ZIP packaging failed with exit code $LASTEXITCODE"
+          }
+
+          # 2) Solid LZMA2 .7z archive for smaller download & exact before/after size comparison
+          $archive7z = Join-Path $PWD "out\sutemi-win64-portable.7z"
+          if (Test-Path $archive7z) { Remove-Item $archive7z -Force }
+          7z a -t7z -m0=lzma2 -mx=9 -ms=on "$archive7z" "$binDir\*" | Out-Null
+          if ($LASTEXITCODE -ne 0) {
+            throw "7z LZMA2 packaging failed with exit code $LASTEXITCODE"
+          }
+
+          $zipBytes = (Get-Item $archiveZip).Length
+          $lzmaBytes = (Get-Item $archive7z).Length
+          $savedPct = if ($zipBytes -gt 0) { [math]::Round((1 - ($lzmaBytes / $zipBytes)) * 100, 1) } else { 0 }
+          Write-Host ("Archive comparison: ZIP={0:N2} MiB ({1} B) vs 7z/LZMA2={2:N2} MiB ({3} B) -> saved {4}%" -f ($zipBytes/1MB), $zipBytes, ($lzmaBytes/1MB), $lzmaBytes, $savedPct)
+
+          $hashZip = (Get-FileHash -Path $archiveZip -Algorithm SHA256).Hash.ToLower()
+          $hash7z = (Get-FileHash -Path $archive7z -Algorithm SHA256).Hash.ToLower()
+          @(
+            "$hashZip  sutemi-win64-portable.zip",
+            "$hash7z  sutemi-win64-portable.7z"
+          ) | Out-File -FilePath "out\SHA256SUMS.txt" -Encoding ascii
           Get-ChildItem "out"
 
       - name: Upload Windows build artifact
@@ -683,4 +709,5 @@ jobs:
           draft: true
           files: |
             out/sutemi-win64-portable.zip
+            out/sutemi-win64-portable.7z
             out/SHA256SUMS.txt

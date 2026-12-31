@@ -97,6 +97,15 @@
       "uboListIds": ["user-filters"],
       "customSection": "yt-playables",
       "defaultEnabled": true
+    },
+    {
+      "id": "yt-ambient-mode",
+      "category": "YouTube",
+      "title": "YouTube Ambient Mode blocker (экономия VRAM)",
+      "description": "Опционально скрывает размытую динамическую подсветку вокруг плеера YouTube (#cinematics), снижая нагрузку на 2 ГБ общей VRAM AMD Radeon iGPU.",
+      "uboListIds": ["user-filters"],
+      "customSection": "yt-ambient-mode",
+      "defaultEnabled": false
     }
   ]
 }

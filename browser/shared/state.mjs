@@ -10,6 +10,7 @@ export const STORAGE_KEYS = {
   settings: 'sutemi.settings.v2',
   newtabPrefs: 'sutemi.newtab.prefs.v1',
   newtabLinks: 'sutemi.newtab.links.v1',
+  characterPacks: 'sutemi.characterPacks.v1',
 };
 
 export const THEMES = [
@@ -38,6 +39,14 @@ export const THEMES = [
     swatchAccent: '#d4d4d4',
   },
   {
+    id: 'midnight-lavender',
+    label: 'Midnight Lavender',
+    description: 'Глубокий графит #07080b с мягким лавандовым акцентом #b4a0f5 (без неона).',
+    swatchBg: '#07080b',
+    swatchSurface: '#171a25',
+    swatchAccent: '#b4a0f5',
+  },
+  {
     id: 'light',
     label: 'Light',
     description: 'Чистая светлая бумага для дневного освещения.',
@@ -47,12 +56,22 @@ export const THEMES = [
   },
 ];
 
+export const PARTICLE_MODES = [
+  { id: 'off', label: 'Выкл' },
+  { id: 'dust', label: 'Звёздная пыль' },
+  { id: 'petals', label: 'Лепестки' },
+  { id: 'snow', label: 'Снег' },
+];
+
 export const DEFAULT_STAGE3_PREFS = {
   theme: 'dark',
   showStars: true,
   meteorShower: true,
+  particleMode: 'dust',
   cursorTrail: false,
   mascotBlink: true,
+  mascotBreathing: true,
+  mascotParallax: true,
   showSplash: true,
   animationsPaused: false,
 };
@@ -74,7 +93,19 @@ export function mergeStage3Prefs(raw) {
   const base = { ...DEFAULT_STAGE3_PREFS };
   if (!raw || typeof raw !== 'object') return base;
   base.theme = sanitizeThemeId(raw.theme);
-  for (const key of ['showStars', 'meteorShower', 'cursorTrail', 'mascotBlink', 'showSplash', 'animationsPaused']) {
+  if (PARTICLE_MODES.some((p) => p.id === raw.particleMode)) {
+    base.particleMode = raw.particleMode;
+  }
+  for (const key of [
+    'showStars',
+    'meteorShower',
+    'cursorTrail',
+    'mascotBlink',
+    'mascotBreathing',
+    'mascotParallax',
+    'showSplash',
+    'animationsPaused',
+  ]) {
     if (typeof raw[key] === 'boolean') base[key] = raw[key];
   }
   return base;

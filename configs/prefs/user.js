@@ -58,6 +58,7 @@ user_pref("media.hardware-video-decoding.enabled", true);
 user_pref("gfx.canvas.accelerated.cache-size", 128);
 user_pref("gfx.content.skia-font-cache-size", 16);
 user_pref("gfx.webrender.all", true);
+user_pref("widget.windows.window_occlusion_tracking.enabled", true);
 
 user_pref("browser.pagethumbnails.capturing_disabled", true);
 user_pref("browser.urlbar.speculativeConnect.enabled", false);

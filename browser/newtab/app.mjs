@@ -30,18 +30,34 @@ import {
   toggleReadLaterDone,
   updateNote,
 } from '../shared/state.mjs';
+import {
+  DEFAULT_PACK_STORE,
+  PACK_MAX_EDGE,
+  PACK_MAX_FILE_BYTES,
+  cycleNextPackOrFrame,
+  deletePackById,
+  extractMutedAccentFromPixels,
+  isAllowedPackImage,
+  pairBlinkFrames,
+  sanitizePackStore,
+  selectActiveFrame,
+} from '../shared/character-packs.mjs';
 
-const MAX_MASCOT_BYTES = 5 * 1024 * 1024;
-const MAX_MASCOT_EDGE = 1280;
 const DEFAULT_MASCOT_SRC = './assets/mascot-placeholder.svg';
+const TRAIL_POOL_SIZE = 14;
 
-function compressMascotToWebP(file) {
+/**
+ * Decodes an image file, scales down to max 1600px on the longest edge,
+ * encodes to WebP (preserving alpha for transparent PNG/WebP cutouts),
+ * and extracts a muted accent color ONCE via a 32x32 canvas (0% background CPU).
+ */
+function processImageToWebP(file, { extractMeta = true } = {}) {
   return new Promise((resolve, reject) => {
     if (file.type === 'image/svg+xml') {
       const reader = new FileReader();
       reader.onload = () => {
         const res = typeof reader.result === 'string' ? reader.result : '';
-        if (res.startsWith('data:image/')) resolve(res);
+        if (res.startsWith('data:image/')) resolve({ dataUrl: res, hasAlpha: true, accentHex: null });
         else reject(new Error('Не удалось прочитать SVG-файл.'));
       };
       reader.onerror = () => reject(new Error('Ошибка чтения SVG-файла.'));
@@ -53,7 +69,7 @@ function compressMascotToWebP(file) {
     img.onload = () => {
       try {
         const longest = Math.max(img.naturalWidth || 1, img.naturalHeight || 1);
-        const scale = longest > MAX_MASCOT_EDGE ? MAX_MASCOT_EDGE / longest : 1;
+        const scale = longest > PACK_MAX_EDGE ? PACK_MAX_EDGE / longest : 1;
         const w = Math.max(1, Math.round((img.naturalWidth || 1) * scale));
         const h = Math.max(1, Math.round((img.naturalHeight || 1) * scale));
         const canvas = document.createElement('canvas');
@@ -62,8 +78,27 @@ function compressMascotToWebP(file) {
         const ctx = canvas.getContext('2d');
         if (!ctx) throw new Error('Canvas 2D недоступен.');
         ctx.drawImage(img, 0, 0, w, h);
-        const webpUrl = canvas.toDataURL('image/webp', 0.86);
-        resolve(webpUrl);
+        const dataUrl = canvas.toDataURL('image/webp', 0.86);
+
+        let hasAlpha = false;
+        let accentHex = null;
+        if (extractMeta) {
+          const sample = document.createElement('canvas');
+          sample.width = 32;
+          sample.height = 32;
+          const sctx = sample.getContext('2d');
+          if (sctx) {
+            sctx.drawImage(img, 0, 0, 32, 32);
+            const pixels = sctx.getImageData(0, 0, 32, 32).data;
+            let transparentCount = 0;
+            for (let i = 3; i < pixels.length; i += 4) {
+              if (pixels[i] < 240) transparentCount += 1;
+            }
+            hasAlpha = transparentCount > 32;
+            accentHex = extractMutedAccentFromPixels(pixels);
+          }
+        }
+        resolve({ dataUrl, hasAlpha, accentHex });
       } catch (err) {
         reject(err instanceof Error ? err : new Error('Ошибка сжатия изображения.'));
       } finally {
@@ -133,18 +168,28 @@ let stage3 = mergeStage3Prefs(loadJson(STORAGE_KEYS.stage3Prefs) ?? {
 });
 let notes = sanitizeNotes(loadJson(STORAGE_KEYS.notes) ?? DEFAULT_NOTES);
 let readLater = sanitizeReadLater(loadJson(STORAGE_KEYS.readLater) ?? []);
+let packStore = sanitizePackStore(loadJson(STORAGE_KEYS.characterPacks) ?? DEFAULT_PACK_STORE);
+let currentPackSelection = selectActiveFrame(packStore, { lastFrameId: packStore.activeFrameId });
+if (currentPackSelection.frame && packStore.mode === 'random') {
+  packStore = { ...packStore, activeFrameId: currentPackSelection.frame.id };
+  saveJson(STORAGE_KEYS.characterPacks, packStore);
+}
 
 let editingLinkId = null;
 let dragSourceId = null;
 let selectedNoteId = notes[0]?.id ?? null;
 let paletteIndex = 0;
 let lastTrailAt = 0;
+let lastParallaxAt = 0;
+let trailPoolIdx = 0;
+let windowFocused = typeof document.hasFocus === 'function' ? document.hasFocus() : true;
 let blinkTimer = null;
 let toastTimer = null;
 
 // Core elements
 const splashEl = document.getElementById('nt-splash');
 const cursorLayer = document.getElementById('nt-cursor-layer');
+const mascotParallaxEl = document.getElementById('mascot-parallax');
 const blinkLayer = document.getElementById('mascot-blink-layer');
 const clockTimeEl = document.getElementById('clock-time');
 const clockDateEl = document.getElementById('clock-date');
@@ -154,8 +199,10 @@ const searchInput = document.getElementById('search-input');
 const searchModesEl = document.getElementById('search-modes');
 const searchModeNoteEl = document.getElementById('search-mode-note');
 const btnAiMode = document.getElementById('btn-ai-mode');
+const btnQuickSwitch = document.getElementById('btn-quick-switch');
 const linksNav = document.getElementById('quick-links');
 const mascotImage = document.getElementById('mascot-image');
+const mascotClosedImage = document.getElementById('mascot-image-closed');
 const pauseBtn = document.getElementById('btn-pause');
 const pauseIcon = document.getElementById('pause-icon');
 const toastEl = document.getElementById('nt-toast');
@@ -177,18 +224,36 @@ const customizeBtn = document.getElementById('btn-customize');
 const optTheme = document.getElementById('opt-theme');
 const optGoogleLang = document.getElementById('opt-google-lang');
 const optCustomEngine = document.getElementById('opt-custom-engine');
+const optParticleMode = document.getElementById('opt-particle-mode');
 const optShowMascot = document.getElementById('opt-show-mascot');
 const optShowStars = document.getElementById('opt-show-stars');
 const optMeteorShower = document.getElementById('opt-meteor-shower');
 const optCursorTrail = document.getElementById('opt-cursor-trail');
+const optMascotBreathing = document.getElementById('opt-mascot-breathing');
+const optMascotParallax = document.getElementById('opt-mascot-parallax');
 const optMascotBlink = document.getElementById('opt-mascot-blink');
 const optShowSplash = document.getElementById('opt-show-splash');
 const optPreviewBlink = document.getElementById('opt-preview-blink');
 const optPreviewSplash = document.getElementById('opt-preview-splash');
+const optPackName = document.getElementById('opt-pack-name');
+const optPackMode = document.getElementById('opt-pack-mode');
+const optPackAccent = document.getElementById('opt-pack-accent');
+const optPackFiles = document.getElementById('opt-pack-files');
+const optPackFolder = document.getElementById('opt-pack-folder');
+const optPackList = document.getElementById('opt-pack-list');
 const optMascotFile = document.getElementById('opt-mascot-file');
 const optResetMascot = document.getElementById('opt-reset-mascot');
 const settingsCloseBtn = document.getElementById('settings-close-btn');
 const settingsError = document.getElementById('settings-error');
+
+// Fixed 14-node reusable cursor trail pool (zero createElement/remove on mousemove)
+const cursorPool = [];
+for (let i = 0; i < TRAIL_POOL_SIZE; i += 1) {
+  const dot = document.createElement('span');
+  dot.className = 'nt-trail-dot';
+  cursorLayer.appendChild(dot);
+  cursorPool.push(dot);
+}
 
 // Palette modal
 const btnPalette = document.getElementById('btn-palette');
@@ -264,8 +329,20 @@ function playSplash(force = false) {
   });
 }
 
+function isEffectsPaused() {
+  return stage3.animationsPaused || document.hidden || !windowFocused || reducedMotionActive();
+}
+
 function triggerBlinkPreview(force = false) {
-  if (!force && (stage3.animationsPaused || document.hidden || reducedMotionActive() || !stage3.mascotBlink)) {
+  if (!force && (isEffectsPaused() || !stage3.mascotBlink)) {
+    return;
+  }
+  const hasTwoFrameBlink = Boolean(
+    currentPackSelection.frame?.eyesClosedDataUrl && mascotClosedImage && !mascotClosedImage.hidden,
+  );
+  if (hasTwoFrameBlink) {
+    mascotClosedImage.classList.add('is-shown');
+    window.setTimeout(() => mascotClosedImage.classList.remove('is-shown'), 190);
     return;
   }
   blinkLayer.classList.remove('is-blinking');
@@ -276,7 +353,7 @@ function triggerBlinkPreview(force = false) {
 
 function scheduleBlinkLoop() {
   clearInterval(blinkTimer);
-  if (!stage3.mascotBlink || stage3.animationsPaused || document.hidden || reducedMotionActive()) return;
+  if (!stage3.mascotBlink || isEffectsPaused()) return;
   blinkTimer = window.setInterval(() => triggerBlinkPreview(false), 7200);
 }
 
@@ -364,18 +441,174 @@ function launchAiMode(queryText = '') {
   }
 }
 
+function renderPackList() {
+  if (!optPackList) return;
+  optPackList.textContent = '';
+  if (packStore.packs.length === 0) {
+    const empty = document.createElement('p');
+    empty.className = 'nt-pack-hint';
+    empty.textContent = 'Паки не загружены. Используется встроенный SVG-маскот (0% нагрузки).';
+    optPackList.appendChild(empty);
+    return;
+  }
+  for (const pack of packStore.packs) {
+    const row = document.createElement('div');
+    row.className = `nt-pack-row${pack.id === packStore.activePackId ? ' is-active' : ''}`;
+
+    const meta = document.createElement('div');
+    meta.className = 'nt-pack-meta';
+    const swatch = document.createElement('span');
+    swatch.className = 'nt-pack-swatch';
+    swatch.style.background = pack.frames[0]?.accentHex || 'var(--sutemi-accent)';
+    const title = document.createElement('span');
+    const blinkCount = pack.frames.filter((f) => f.eyesClosedDataUrl).length;
+    title.textContent = `${pack.name} · ${pack.frames.length} кадр.${blinkCount ? ` (${blinkCount} с морганием)` : ''}`;
+    meta.append(swatch, title);
+
+    const actions = document.createElement('div');
+    actions.className = 'nt-inline-actions';
+    const useBtn = document.createElement('button');
+    useBtn.type = 'button';
+    useBtn.className = 'nt-btn nt-btn--ghost';
+    useBtn.textContent = pack.id === packStore.activePackId ? 'Активен' : 'Выбрать';
+    useBtn.addEventListener('click', () => {
+      packStore = sanitizePackStore({ ...packStore, activePackId: pack.id, activeFrameId: pack.frames[0]?.id ?? null });
+      currentPackSelection = selectActiveFrame(packStore);
+      saveJson(STORAGE_KEYS.characterPacks, packStore);
+      applyPrefs();
+    });
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'nt-btn nt-btn--danger';
+    delBtn.textContent = 'Удалить';
+    delBtn.addEventListener('click', () => {
+      packStore = deletePackById(packStore, pack.id);
+      currentPackSelection = selectActiveFrame(packStore);
+      saveJson(STORAGE_KEYS.characterPacks, packStore);
+      applyPrefs();
+    });
+    actions.append(useBtn, delBtn);
+    row.append(meta, actions);
+    optPackList.appendChild(row);
+  }
+}
+
+async function importPackFiles(fileList) {
+  const rawFiles = Array.from(fileList || []);
+  if (rawFiles.length === 0) return;
+  const rejected = [];
+  const validFiles = [];
+  for (const file of rawFiles) {
+    if (!isAllowedPackImage(file.name, file.type)) {
+      rejected.push(file.name);
+      continue;
+    }
+    if (file.size > PACK_MAX_FILE_BYTES) {
+      rejected.push(`${file.name} (>8 МБ)`);
+      continue;
+    }
+    validFiles.push(file);
+  }
+  if (validFiles.length === 0) {
+    settingsError.textContent = 'Не найдено подходящих изображений (разрешены AVIF, WebP, PNG, JPG; GIF/MP4 запрещены).';
+    settingsError.hidden = false;
+    return;
+  }
+
+  const pairs = pairBlinkFrames(validFiles);
+  const frames = [];
+  for (const pair of pairs) {
+    const openRes = await processImageToWebP(pair.open, { extractMeta: true });
+    let closedDataUrl = null;
+    if (pair.closed) {
+      const closedRes = await processImageToWebP(pair.closed, { extractMeta: false });
+      closedDataUrl = closedRes.dataUrl;
+    }
+    frames.push({
+      id: `fr-${Date.now()}-${frames.length}`,
+      label: pair.label,
+      slot: pair.slot,
+      eyesOpenDataUrl: openRes.dataUrl,
+      eyesClosedDataUrl: closedDataUrl,
+      accentHex: openRes.accentHex,
+      hasAlpha: openRes.hasAlpha,
+    });
+  }
+
+  const folderName = validFiles[0].webkitRelativePath
+    ? validFiles[0].webkitRelativePath.split('/')[0]
+    : '';
+  const packName = (optPackName?.value || folderName || `Пак ${packStore.packs.length + 1}`).trim().slice(0, 48);
+  const newPack = { id: `pack-${Date.now()}`, name: packName, frames };
+  const nextStore = sanitizePackStore({
+    ...packStore,
+    activePackId: newPack.id,
+    activeFrameId: frames[0]?.id ?? null,
+    packs: [...packStore.packs, newPack],
+  });
+
+  if (!saveJson(STORAGE_KEYS.characterPacks, nextStore)) {
+    settingsError.textContent = 'Недостаточно места в localStorage для сохранения всего пака. Попробуйте меньше кадров.';
+    settingsError.hidden = false;
+    return;
+  }
+  packStore = nextStore;
+  currentPackSelection = selectActiveFrame(packStore);
+  prefs = mergePrefs({ ...prefs, showMascot: true });
+  saveJson(STORAGE_KEYS.newtabPrefs, prefs);
+  if (optPackName) optPackName.value = '';
+  settingsError.hidden = rejected.length === 0;
+  if (rejected.length > 0) {
+    settingsError.textContent = `Пропущены (формат/размер): ${rejected.slice(0, 3).join(', ')}`;
+  }
+  applyPrefs();
+  showToast(`Пак «${packName}» импортирован: ${frames.length} кадр. (WebP ≤1600px).`);
+}
+
 function applyPrefs() {
-  const effectivePaused = stage3.animationsPaused || document.hidden || reducedMotionActive();
+  const effectivePaused = isEffectsPaused();
   document.documentElement.dataset.theme = stage3.theme;
   document.body.dataset.paused = String(effectivePaused);
   document.body.dataset.mascot = String(prefs.showMascot);
   document.body.dataset.stars = String(stage3.showStars);
   document.body.dataset.meteors = String(stage3.meteorShower);
+  document.body.dataset.particles = stage3.particleMode || 'off';
+  document.body.dataset.breathing = String(stage3.mascotBreathing);
+  document.body.dataset.parallax = String(stage3.mascotParallax);
   document.body.dataset.cursorTrail = String(stage3.cursorTrail);
   document.body.dataset.blink = String(stage3.mascotBlink);
 
-  mascotImage.src = prefs.customMascotDataUrl || DEFAULT_MASCOT_SRC;
-  mascotImage.dataset.defaultArt = String(!prefs.customMascotDataUrl);
+  const activeFrame = currentPackSelection.frame;
+  const usingCustomArt = Boolean(activeFrame?.eyesOpenDataUrl || prefs.customMascotDataUrl);
+  mascotImage.src = activeFrame?.eyesOpenDataUrl || prefs.customMascotDataUrl || DEFAULT_MASCOT_SRC;
+  mascotImage.dataset.defaultArt = String(!usingCustomArt);
+  document.body.dataset.mascotAlpha = String(Boolean(activeFrame?.hasAlpha));
+
+  if (mascotClosedImage) {
+    if (activeFrame?.eyesClosedDataUrl) {
+      mascotClosedImage.src = activeFrame.eyesClosedDataUrl;
+      mascotClosedImage.hidden = false;
+    } else {
+      mascotClosedImage.removeAttribute('src');
+      mascotClosedImage.hidden = true;
+      mascotClosedImage.classList.remove('is-shown');
+    }
+  }
+
+  // Optional one-shot extracted muted accent (0% background CPU)
+  if (packStore.useExtractedAccent && activeFrame?.accentHex) {
+    document.documentElement.style.setProperty('--sutemi-accent', activeFrame.accentHex);
+    document.documentElement.style.setProperty('--sutemi-cta-bg', activeFrame.accentHex);
+  } else {
+    document.documentElement.style.removeProperty('--sutemi-accent');
+    document.documentElement.style.removeProperty('--sutemi-cta-bg');
+  }
+
+  if (effectivePaused && mascotParallaxEl) {
+    mascotParallaxEl.style.setProperty('--nt-px', '0px');
+    mascotParallaxEl.style.setProperty('--nt-py', '0px');
+  }
+
   pauseBtn.setAttribute('aria-pressed', String(stage3.animationsPaused));
   pauseBtn.setAttribute('aria-label', stage3.animationsPaused ? 'Возобновить анимации' : 'Приостановить анимации');
 
@@ -397,12 +630,18 @@ function applyPrefs() {
   optTheme.value = stage3.theme;
   if (optGoogleLang) optGoogleLang.value = prefs.googleLang;
   if (optCustomEngine) optCustomEngine.value = prefs.customEngineUrl || '';
+  if (optParticleMode) optParticleMode.value = stage3.particleMode || 'dust';
   optShowMascot.checked = prefs.showMascot;
   optShowStars.checked = stage3.showStars;
   optMeteorShower.checked = stage3.meteorShower;
   optCursorTrail.checked = stage3.cursorTrail;
+  if (optMascotBreathing) optMascotBreathing.checked = stage3.mascotBreathing;
+  if (optMascotParallax) optMascotParallax.checked = stage3.mascotParallax;
   optMascotBlink.checked = stage3.mascotBlink;
   optShowSplash.checked = stage3.showSplash;
+  if (optPackMode) optPackMode.value = packStore.mode;
+  if (optPackAccent) optPackAccent.checked = packStore.useExtractedAccent;
+  renderPackList();
   renderSearchModes();
   scheduleBlinkLoop();
 }
@@ -781,6 +1020,9 @@ if (optCustomEngine) {
     saveJson(STORAGE_KEYS.newtabPrefs, prefs);
   });
 }
+if (optParticleMode) {
+  optParticleMode.addEventListener('change', () => saveStage3({ particleMode: optParticleMode.value }));
+}
 optShowMascot.addEventListener('change', () => {
   prefs = mergePrefs({ ...prefs, showMascot: optShowMascot.checked });
   saveJson(STORAGE_KEYS.newtabPrefs, prefs);
@@ -789,32 +1031,93 @@ optShowMascot.addEventListener('change', () => {
 optShowStars.addEventListener('change', () => saveStage3({ showStars: optShowStars.checked }));
 optMeteorShower.addEventListener('change', () => saveStage3({ meteorShower: optMeteorShower.checked }));
 optCursorTrail.addEventListener('change', () => saveStage3({ cursorTrail: optCursorTrail.checked }));
+if (optMascotBreathing) {
+  optMascotBreathing.addEventListener('change', () => saveStage3({ mascotBreathing: optMascotBreathing.checked }));
+}
+if (optMascotParallax) {
+  optMascotParallax.addEventListener('change', () => saveStage3({ mascotParallax: optMascotParallax.checked }));
+}
 optMascotBlink.addEventListener('change', () => saveStage3({ mascotBlink: optMascotBlink.checked }));
 optShowSplash.addEventListener('change', () => saveStage3({ showSplash: optShowSplash.checked }));
 optPreviewBlink.addEventListener('click', () => { settingsDialog.close(); triggerBlinkPreview(true); });
 optPreviewSplash.addEventListener('click', () => { settingsDialog.close(); playSplash(true); });
 
+if (btnQuickSwitch) {
+  btnQuickSwitch.addEventListener('click', (e) => {
+    if (e.shiftKey || packStore.packs.length === 0) {
+      const idx = THEMES.findIndex((t) => t.id === stage3.theme);
+      const nextTheme = THEMES[(idx + 1) % THEMES.length];
+      saveStage3({ theme: nextTheme.id });
+      showToast(`Тема: ${nextTheme.label}`);
+      return;
+    }
+    const cycled = cycleNextPackOrFrame(packStore);
+    packStore = cycled.store;
+    currentPackSelection = { pack: cycled.pack, frame: cycled.frame };
+    saveJson(STORAGE_KEYS.characterPacks, packStore);
+    applyPrefs();
+    showToast(`Образ: ${cycled.pack?.name ?? ''} — ${cycled.frame?.label ?? ''}`);
+  });
+}
+
+if (optPackMode) {
+  optPackMode.addEventListener('change', () => {
+    packStore = sanitizePackStore({ ...packStore, mode: optPackMode.value });
+    currentPackSelection = selectActiveFrame(packStore, { lastFrameId: currentPackSelection.frame?.id ?? null });
+    saveJson(STORAGE_KEYS.characterPacks, packStore);
+    applyPrefs();
+  });
+}
+if (optPackAccent) {
+  optPackAccent.addEventListener('change', () => {
+    packStore = sanitizePackStore({ ...packStore, useExtractedAccent: optPackAccent.checked });
+    saveJson(STORAGE_KEYS.characterPacks, packStore);
+    applyPrefs();
+  });
+}
+if (optPackFiles) {
+  optPackFiles.addEventListener('change', () => {
+    importPackFiles(optPackFiles.files);
+    optPackFiles.value = '';
+  });
+}
+if (optPackFolder) {
+  optPackFolder.addEventListener('change', () => {
+    importPackFiles(optPackFolder.files);
+    optPackFolder.value = '';
+  });
+}
+
 optMascotFile.addEventListener('change', async () => {
   const file = optMascotFile.files?.[0];
   if (!file) return;
-  if (file.size > MAX_MASCOT_BYTES) {
-    settingsError.textContent = 'Файл слишком большой (максимум 5 МБ).';
+  if (file.type !== 'image/svg+xml' && !isAllowedPackImage(file.name, file.type)) {
+    settingsError.textContent = 'Разрешены только AVIF, WebP, PNG, JPG или SVG (GIF/MP4 запрещены).';
+    settingsError.hidden = false;
+    optMascotFile.value = '';
+    return;
+  }
+  if (file.size > PACK_MAX_FILE_BYTES) {
+    settingsError.textContent = 'Файл слишком большой (максимум 8 МБ).';
     settingsError.hidden = false;
     optMascotFile.value = '';
     return;
   }
   try {
-    const dataUrl = await compressMascotToWebP(file);
-    const nextPrefs = mergePrefs({ ...prefs, customMascotDataUrl: dataUrl, showMascot: true });
+    const processed = await processImageToWebP(file, { extractMeta: true });
+    const nextPrefs = mergePrefs({ ...prefs, customMascotDataUrl: processed.dataUrl, showMascot: true });
     if (!saveJson(STORAGE_KEYS.newtabPrefs, nextPrefs)) {
       settingsError.textContent = 'Недостаточно места в локальном хранилище.';
       settingsError.hidden = false;
       return;
     }
     prefs = nextPrefs;
+    packStore = sanitizePackStore({ ...packStore, activePackId: null, activeFrameId: null });
+    currentPackSelection = { pack: null, frame: null };
+    saveJson(STORAGE_KEYS.characterPacks, packStore);
     settingsError.hidden = true;
     applyPrefs();
-    showToast('Иллюстрация оптимизирована в WebP (≤1280px).');
+    showToast('Иллюстрация оптимизирована в WebP (≤1600px).');
   } catch (err) {
     settingsError.textContent = err instanceof Error ? err.message : 'Поддерживаются только изображения.';
     settingsError.hidden = false;
@@ -822,7 +1125,10 @@ optMascotFile.addEventListener('change', async () => {
 });
 optResetMascot.addEventListener('click', () => {
   prefs = mergePrefs({ ...prefs, customMascotDataUrl: null });
+  packStore = sanitizePackStore({ ...packStore, activePackId: null, activeFrameId: null, useExtractedAccent: false });
+  currentPackSelection = { pack: null, frame: null };
   saveJson(STORAGE_KEYS.newtabPrefs, prefs);
+  saveJson(STORAGE_KEYS.characterPacks, packStore);
   optMascotFile.value = '';
   settingsError.hidden = true;
   applyPrefs();
@@ -905,27 +1211,48 @@ rlForm.addEventListener('submit', (e) => {
 rlExportBtn.addEventListener('click', exportWorkspace);
 rlImportInput.addEventListener('change', () => handleImportFile(rlImportInput));
 
-// Cursor star trail (throttled, CSS transform/opacity only, zero rAF loop)
+// Cursor trail (fixed 14-node reusable pool — ZERO createElement/remove on mousemove)
+// + soft throttled mascot parallax (translate3d ±8px, only when visible & focused)
 document.addEventListener('pointermove', (e) => {
-  if (!stage3.cursorTrail || stage3.animationsPaused || document.hidden || reducedMotionActive()) return;
+  if (isEffectsPaused()) return;
   const now = performance.now();
-  if (now - lastTrailAt < 38) return;
+
+  if (stage3.mascotParallax && mascotParallaxEl && prefs.showMascot && now - lastParallaxAt >= 42) {
+    lastParallaxAt = now;
+    const vw = window.innerWidth || 1;
+    const vh = window.innerHeight || 1;
+    const px = ((e.clientX / vw) - 0.5) * 16; // -8px .. +8px
+    const py = ((e.clientY / vh) - 0.5) * 16; // -8px .. +8px
+    mascotParallaxEl.style.setProperty('--nt-px', `${px.toFixed(1)}px`);
+    mascotParallaxEl.style.setProperty('--nt-py', `${py.toFixed(1)}px`);
+  }
+
+  if (!stage3.cursorTrail || now - lastTrailAt < 38) return;
   lastTrailAt = now;
-  const dot = document.createElement('span');
-  dot.className = 'nt-trail-dot';
-  dot.style.left = `${e.clientX}px`;
-  dot.style.top = `${e.clientY}px`;
-  cursorLayer.appendChild(dot);
-  window.setTimeout(() => dot.remove(), 600);
+  const dot = cursorPool[trailPoolIdx];
+  trailPoolIdx = (trailPoolIdx + 1) % cursorPool.length;
+  dot.classList.remove('is-active');
+  dot.style.transform = `translate3d(${e.clientX - 2}px, ${e.clientY - 2}px, 0)`;
+  void dot.offsetWidth;
+  dot.classList.add('is-active');
 }, { passive: true });
 
-// Live sync with browser/settings/
+// Live sync with browser/settings/ + mandatory auto-pause on hidden / blur / reduced-motion
 window.addEventListener('storage', (e) => {
   if (e.key === STORAGE_KEYS.stage3Prefs && e.newValue) {
     try { stage3 = mergeStage3Prefs(JSON.parse(e.newValue)); applyPrefs(); } catch { /* ignore */ }
   }
+  if (e.key === STORAGE_KEYS.characterPacks && e.newValue) {
+    try {
+      packStore = sanitizePackStore(JSON.parse(e.newValue));
+      currentPackSelection = selectActiveFrame(packStore);
+      applyPrefs();
+    } catch { /* ignore */ }
+  }
 });
 document.addEventListener('visibilitychange', applyPrefs);
+window.addEventListener('blur', () => { windowFocused = false; applyPrefs(); });
+window.addEventListener('focus', () => { windowFocused = true; applyPrefs(); });
 window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', applyPrefs);
 
 populateEngines();

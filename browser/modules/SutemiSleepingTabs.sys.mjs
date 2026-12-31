@@ -104,6 +104,39 @@ export class SutemiSleepingTabsManager {
   }
 
   /**
+   * Unloads non-protected background tabs belonging to collapsed/inactive tab groups
+   * (`tab.group`) or inactive container workspaces (`tab.userContextId` != active tab).
+   * Preserves all safety invariants (selected, audio, PiP, WebRTC, dirty forms, pinned, whitelist).
+   */
+  unloadInactiveGroups(win) {
+    if (!win?.gBrowser) return 0;
+    const activeTab = win.gBrowser.selectedTab;
+    const activeGroup = activeTab?.group ?? null;
+    const activeContextId = activeTab?.userContextId ?? 0;
+    const whitelist = this._getWhitelist();
+    let unloaded = 0;
+
+    for (const tab of win.gBrowser.tabs) {
+      if (this.isProtectedTab(tab, whitelist)) continue;
+      const inCollapsedGroup = Boolean(tab.group && tab.group !== activeGroup && tab.group.collapsed);
+      const inInactiveGroup = Boolean(tab.group && tab.group !== activeGroup);
+      const inInactiveWorkspace =
+        activeContextId !== 0 &&
+        typeof tab.userContextId === 'number' &&
+        tab.userContextId !== activeContextId;
+
+      if (!inCollapsedGroup && !inInactiveGroup && !inInactiveWorkspace) continue;
+      try {
+        win.gBrowser.discardBrowser(tab);
+        unloaded += 1;
+      } catch (err) {
+        console.error('SUTEMI SleepingTabs: group/workspace discard failed', err);
+      }
+    }
+    return unloaded;
+  }
+
+  /**
    * Scans open tabs and discards those idle longer than `sutemi.sleepingTabs.idleMinutes`.
    */
   sweepWindow(win) {

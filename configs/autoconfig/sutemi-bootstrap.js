@@ -130,6 +130,12 @@
         }
         return 0;
       },
+      unloadInactiveGroups() {
+        if (sleepingTabs && typeof sleepingTabs.unloadInactiveGroups === "function") {
+          return sleepingTabs.unloadInactiveGroups(win);
+        }
+        return 0;
+      },
       minimizeMemoryNow() {
         if (sleepingTabs && typeof sleepingTabs.minimizeMemoryNow === "function") {
           return sleepingTabs.minimizeMemoryNow();

@@ -18,17 +18,24 @@ import {
 
 test('theme and Stage 3 prefs sanitize safely', () => {
   assert.equal(sanitizeThemeId('anime-night'), 'anime-night');
+  assert.equal(sanitizeThemeId('midnight-lavender'), 'midnight-lavender');
   assert.equal(sanitizeThemeId('light'), 'light');
   assert.equal(sanitizeThemeId('neon-pink'), 'dark');
 
   const merged = mergeStage3Prefs({
-    theme: 'monochrome',
+    theme: 'midnight-lavender',
+    particleMode: 'petals',
     cursorTrail: true,
+    mascotBreathing: false,
+    mascotParallax: true,
     showSplash: false,
     mascotBlink: 'invalid',
   });
-  assert.equal(merged.theme, 'monochrome');
+  assert.equal(merged.theme, 'midnight-lavender');
+  assert.equal(merged.particleMode, 'petals');
   assert.equal(merged.cursorTrail, true);
+  assert.equal(merged.mascotBreathing, false);
+  assert.equal(merged.mascotParallax, true);
   assert.equal(merged.showSplash, false);
   assert.equal(merged.mascotBlink, true);
 });
