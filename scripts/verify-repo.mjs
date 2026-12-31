@@ -135,6 +135,8 @@ if (uboPresets) {
 const containers = readJson('configs/containers/presets.json');
 if (containers && (!Array.isArray(containers.containers) || containers.containers.length < 5)) {
   errors.push('configs/containers/presets.json: expected at least 5 container presets');
+} else if (containers && JSON.stringify(containers).includes('"disableHistory"')) {
+  errors.push('configs/containers/presets.json: fake native property "disableHistory" is forbidden (handled by SutemiEphemeral.sys.mjs)');
 }
 
 // 4. Verify Firefox 162.0.2 prefs in both sutemi-defaults.js and user.js
@@ -179,6 +181,12 @@ const requiredPrefs = [
   ['sutemi.google.search.webcompatUa', 'false'],
   ['sutemi.aiMode.noHistory', 'true'],
   ['sutemi.aiMode.isolateGoogleAccount', 'true'],
+  ['sutemi.privacy.cleanClipboard', 'true'],
+  ['sutemi.ephemeral.mode', '"container"'],
+  ['sutemi.ephemeral.noHistory', 'true'],
+  ['sutemi.ephemeral.clearOnTabClose', 'true'],
+  ['sutemi.gameMode.enabled', 'false'],
+  ['sutemi.webPanels.suspendMinutes', '3'],
 ];
 
 for (const { path: relPath, fn } of prefFiles) {
@@ -251,7 +259,7 @@ function walkFiles(dir) {
   return results;
 }
 
-for (const folder of ['browser', 'branding', 'configs', 'installer']) {
+for (const folder of ['browser', 'branding', 'configs', 'installer', 'sutemi-features']) {
   for (const file of walkFiles(folder)) {
     const content = fs.readFileSync(file, 'utf8');
     for (const rule of forbiddenPatterns) {
@@ -311,8 +319,29 @@ if (fs.existsSync(buildWinPath)) {
   if (!wf.includes('"// SUTEMI AutoConfig')) {
     errors.push('.github/workflows/build-windows.yml: sutemi.cfg line 1 must start with a // comment');
   }
+  if (!wf.includes('sutemi-features\\*')) {
+    errors.push('.github/workflows/build-windows.yml: must stage sutemi-features\\* into sutemi-ui\\features');
+  }
   if (!wf.includes('imply_option') || !wf.includes('MOZ_APP_VENDOR')) {
     errors.push('.github/workflows/build-windows.yml: must apply MOZ_APP_VENDOR via imply_option() in browser/moz.configure');
+  }
+}
+
+// Validate Architecture V2 unified bootstrap wiring
+const autoBootstrapPath = path.resolve('configs/autoconfig/sutemi-bootstrap.js');
+if (fs.existsSync(autoBootstrapPath)) {
+  const txt = fs.readFileSync(autoBootstrapPath, 'utf8');
+  if (!txt.includes('resource://sutemi/features/SutemiBootstrap.sys.mjs')) {
+    errors.push('configs/autoconfig/sutemi-bootstrap.js: must import resource://sutemi/features/SutemiBootstrap.sys.mjs');
+  }
+}
+const unifiedBootstrapPath = path.resolve('sutemi-features/SutemiBootstrap.sys.mjs');
+if (fs.existsSync(unifiedBootstrapPath)) {
+  const txt = fs.readFileSync(unifiedBootstrapPath, 'utf8');
+  for (const modName of ['SutemiSearchAi.sys.mjs', 'SutemiEphemeral.sys.mjs', 'SutemiSleepingTabs.sys.mjs', 'SutemiWebPanels.sys.mjs', 'SutemiPackManager.sys.mjs']) {
+    if (!txt.includes(modName)) {
+      errors.push(`sutemi-features/SutemiBootstrap.sys.mjs: must wire ${modName}`);
+    }
   }
 }
 
@@ -390,8 +419,20 @@ const requiredFiles = [
   'browser/shared/state.test.mjs',
   'browser/shared/character-packs.mjs',
   'browser/shared/character-packs.test.mjs',
+  'browser/shared/ephemeral.mjs',
+  'browser/shared/ephemeral.test.mjs',
+  'browser/shared/web-panels.mjs',
+  'browser/shared/web-panels.test.mjs',
+  'browser/shared/sutemi-pack.mjs',
+  'browser/shared/sutemi-pack.test.mjs',
   'browser/shared/search-ai.mjs',
   'browser/shared/search-ai.test.mjs',
+  'sutemi-features/SutemiBootstrap.sys.mjs',
+  'sutemi-features/SutemiSearchAi.sys.mjs',
+  'sutemi-features/SutemiEphemeral.sys.mjs',
+  'sutemi-features/SutemiSleepingTabs.sys.mjs',
+  'sutemi-features/SutemiWebPanels.sys.mjs',
+  'sutemi-features/SutemiPackManager.sys.mjs',
   'browser/modules/SutemiSearchAi.sys.mjs',
   'browser/modules/SutemiSleepingTabs.sys.mjs',
   'browser/newtab/index.html',
@@ -424,6 +465,9 @@ const requiredFiles = [
   'patches/specs/google-clean-search-and-ai-mode.md',
   'patches/specs/sleeping-tabs-timer.md',
   'scripts/measure-ram.ps1',
+  'docs/ARCHITECTURE_V2.md',
+  'docs/SIGNING_AND_RELEASES.md',
+  'docs/SUTEMI_PACK_SPEC.md',
   'docs/STAGE2_SPEC.md',
   'docs/STAGE3_SPEC.md',
   'docs/UPDATES_AND_SIGNING.md',

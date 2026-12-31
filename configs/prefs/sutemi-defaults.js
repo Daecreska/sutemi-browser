@@ -151,6 +151,12 @@ pref("sutemi.aiMode.clearOnTabClose", true);
 pref("sutemi.aiMode.interceptManualUdm50", true);
 pref("sutemi.aiMode.localEndpoint", "http://127.0.0.1:11434");
 pref("sutemi.aiMode.allowRemoteHttps", false);
+pref("sutemi.privacy.cleanClipboard", true);
+pref("sutemi.ephemeral.mode", "container"); // "container" | "private-window"
+pref("sutemi.ephemeral.noHistory", true);
+pref("sutemi.ephemeral.clearOnTabClose", true);
+pref("sutemi.gameMode.enabled", false);
+pref("sutemi.webPanels.suspendMinutes", 3);
 
 // ---------------------------------------------------------------------------
 // 8. Privacy & Security (GPC instead of removed Do Not Track)

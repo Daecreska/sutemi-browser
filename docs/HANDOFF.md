@@ -74,7 +74,15 @@ powershell -ExecutionPolicy Bypass -File scripts\measure-ram.ps1 -ProcessName su
   - Запустить `sutemi-setup.exe` в папке с кириллицей, убедиться, что не включается режим предпросмотра UI.
   - Переключить любой ИИ-тумблер, перезапустить браузер — выбор должен сохраниться.
 
-## 5. Честный статус ограничений текущего контейнера
+## 5. Эволюция V2 (Фазы A, B и C1)
 
-- **Проверено в Linux-контейнере:** `node scripts/verify-repo.mjs`, все `node --test` наборы (`search-ai`, `state`, `newtab`, `settings`, `updates`), `node --check` для всех `.mjs` и `.sys.mjs`, а также сборка/линт корневого Vite/React шаблона.
-- **Требует Windows 11 / GitHub Actions:** компиляция Firefox `162.0.2` через `build-windows.yml`, `cargo test`/`cargo build --release` для `installer/src-tauri/`, реальные замеры `WorkingSet64`/`PrivateMemorySize64` через `scripts/measure-ram.ps1`, проверка доступности Google `udm=50` с немецкого IP (EU) и проверка SmartScreen/WebView2.
+| Фаза | Содержание | Статус |
+| --- | --- | --- |
+| **Фаза A** | Архитектура V2 (`docs/ARCHITECTURE_V2.md`, `docs/SIGNING_AND_RELEASES.md`), единый `sutemi-features/SutemiBootstrap.sys.mjs`, строгие проверки `pbmode`/`defaultPref`/отсутствия `disableHistory`/`ARKION`/`deadswqx` в `scripts/verify-repo.mjs`, Game Mode и Clean Clipboard | Готово и проверено |
+| **Фаза B** | `sutemi-features/SutemiWebPanels.sys.mjs` + `browser/shared/web-panels.mjs` (Telegram/Discord/Local AI/Notes, lazy create, auto-suspend, Split View) и `sutemi-features/SutemiEphemeral.sys.mjs` + `browser/shared/ephemeral.mjs` (`Alt+СКМ`/`Alt+Enter`, `PlacesUtils`/`clearData`, crash-recovery, fallback в приватное окно) | Готово (модули и unit-тесты зелёные; XUL/DOM интеграция в живом окне Firefox требует Windows/CI) |
+| **Фаза C1** | Открытая спецификация `docs/SUTEMI_PACK_SPEC.md`, валидатор `browser/shared/sutemi-pack.mjs` + тесты и менеджер `sutemi-features/SutemiPackManager.sys.mjs` (`nsIZipReader`, защита от Zip-Slip, лимиты `16 МиБ` / `12` файлов / без JS/HTML/SVG/GIF/MP4/Live2D) | Готово (интерактивная страница `sutemi://gallery` и UI-боковая рейка Web-панелей — следующий шаг) |
+
+## 6. Честный статус ограничений текущего контейнера
+
+- **Проверено в Linux-контейнере:** `node scripts/verify-repo.mjs`, все `node --test` наборы (`search-ai`, `ephemeral`, `web-panels`, `sutemi-pack`, `character-packs`, `state`, `newtab`, `settings`, `updates`), `node --check` для всех `.mjs` и `.sys.mjs`, а также сборка/линт корневого Vite/React шаблона.
+- **Требует Windows 11 / GitHub Actions:** компиляция Firefox `162.0.2` через `build-windows.yml`, реальная работа `sutemi.cfg` + `SutemiBootstrap.sys.mjs` и `nsIClearDataService` / `nsIZipReader` в живом Gecko, `cargo test`/`cargo build --release` для `installer/src-tauri/`, реальные размеры `.zip` vs `.7z (LZMA2)`, замеры `WorkingSet64`/`PrivateMemorySize64` через `scripts/measure-ram.ps1`, проверка Google `udm=50` с немецкого IP (EU) и подпись SignPath/Certum.

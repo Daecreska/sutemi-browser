@@ -71,9 +71,39 @@
       "id": "0010-google-clean-search-and-ai-mode",
       "stage": "v0.5",
       "state": "module-ready",
-      "target": "browser/modules/SutemiSearchAi.sys.mjs",
+      "target": "sutemi-features/SutemiSearchAi.sys.mjs",
       "spec": "patches/specs/google-clean-search-and-ai-mode.md",
-      "description": "Вырезание client=firefox-b-d/channel=entpr, tbm=isch->udm=2, эфемерная изоляция udm=50 без истории/куки и opt-in WebCompat UA"
+      "description": "Вырезание client=firefox-b-d/channel=entpr, tbm=isch->udm=2, Clean Clipboard и эфемерная изоляция udm=50"
+    },
+    {
+      "id": "0011-sutemi-features-v2-bootstrap",
+      "stage": "v0.6",
+      "state": "module-ready",
+      "target": "sutemi-features/SutemiBootstrap.sys.mjs",
+      "spec": "docs/ARCHITECTURE_V2.md",
+      "description": "Единая точка входа уровня 1 (без правок engine/): регистрирует и инициализирует все 5 модулей sutemi-features/"
+    },
+    {
+      "id": "0012-floating-web-panels-and-split-view",
+      "stage": "v0.6",
+      "state": "module-ready",
+      "target": "sutemi-features/SutemiWebPanels.sys.mjs",
+      "description": "Плавающие Web-панели (lazy create, auto-suspend, Telegram/Discord/Local AI/Notes) и Split View без потери второй вкладки"
+    },
+    {
+      "id": "0013-smart-ephemeral-rooms",
+      "stage": "v0.6",
+      "state": "module-ready",
+      "target": "sutemi-features/SutemiEphemeral.sys.mjs",
+      "description": "Одноразовые контейнеры с реальной очисткой Places/clearData, crash-recovery при старте и fallback в приватное окно"
+    },
+    {
+      "id": "0014-sutemi-pack-manager",
+      "stage": "v0.6",
+      "state": "module-ready",
+      "target": "sutemi-features/SutemiPackManager.sys.mjs",
+      "spec": "docs/SUTEMI_PACK_SPEC.md",
+      "description": "Безопасный валидатор и менеджер статических ZIP-архивов .sutemi-pack v1 (без JS/HTML/SVG/GIF/MP4/Live2D, защита от Zip-Slip)"
     }
   ]
 }

@@ -194,6 +194,12 @@ user_pref("sutemi.aiMode.clearOnTabClose", true);
 user_pref("sutemi.aiMode.interceptManualUdm50", true);
 user_pref("sutemi.aiMode.localEndpoint", "http://127.0.0.1:11434");
 user_pref("sutemi.aiMode.allowRemoteHttps", false);
+user_pref("sutemi.privacy.cleanClipboard", true);
+user_pref("sutemi.ephemeral.mode", "container");
+user_pref("sutemi.ephemeral.noHistory", true);
+user_pref("sutemi.ephemeral.clearOnTabClose", true);
+user_pref("sutemi.gameMode.enabled", false);
+user_pref("sutemi.webPanels.suspendMinutes", 3);
 
 /****************************************************************************
  * SECTION: TELEMETRY, STUDIES, POCKET & BACKGROUND NOISE                   *
