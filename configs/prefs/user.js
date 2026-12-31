@@ -18,10 +18,12 @@ user_pref("dom.ipc.processPrelaunch.fission.number", 0);
 user_pref("dom.ipc.processCount", 2);
 user_pref("dom.ipc.processCount.webIsolated", 1);
 
+// Note: min_inactive_duration_before_unload alone does NOT unload tabs without low memory;
+// active timer-based unloading is performed by SutemiSleepingTabs.sys.mjs.
 user_pref("browser.tabs.unloadOnLowMemory", true);
 user_pref("browser.tabs.min_inactive_duration_before_unload", 300000);
-user_pref("browser.low_commit_space_threshold_mb", 512);
-user_pref("browser.low_commit_space_threshold_percent", 10);
+user_pref("browser.low_commit_space_threshold_mb", 3072); // Windows 11 (~13.9 GB RAM)
+user_pref("browser.low_commit_space_threshold_percent", 10); // Linux-only (ignored on Windows 11)
 user_pref("sutemi.memory.profile", "memory-saver");
 user_pref("sutemi.sleepingTabs.idleMinutes", 5);
 user_pref("sutemi.sleepingTabs.allowPinnedUnload", false);
@@ -95,7 +97,7 @@ user_pref("privacy.spoof_english", 0);
 
 // Balanced FPP instead of aggressive RFP so dark mode, timezone & Google layout work cleanly
 user_pref("privacy.resistFingerprinting", false);
-user_pref("privacy.resistFingerprinting.pbMode", false);
+user_pref("privacy.resistFingerprinting.pbmode", false);
 user_pref("privacy.fingerprintingProtection", true);
 user_pref("privacy.fingerprintingProtection.pbmode", true);
 user_pref("privacy.fingerprintingProtection.overrides", "+AllTargets,-CSSPrefersColorScheme,-FrameRate,-JSDateTimeUTC,-CanvasRandomization");

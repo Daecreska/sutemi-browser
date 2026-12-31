@@ -427,9 +427,9 @@ function renderAiSection() {
     }),
     makeToggleRow({
       label: 'Не сохранять историю и формы в Режиме ИИ',
-      tag: 'Ephemeral tab',
+      tag: 'Module cleanup',
       pref: 'sutemi.aiMode.noHistory',
-      hint: 'Открывает udm=50 с disableHistory и вне PlacesUtils history.',
+      hint: 'Не нативное свойство contextualIdentities: очистку истории/cookies выполняет запущенный SutemiSearchAi.sys.mjs (иначе — fallback в приватное окно).',
       checked: state.aiNoHistory,
       onChange: (val) => { state.aiNoHistory = val; persist(); },
     }),

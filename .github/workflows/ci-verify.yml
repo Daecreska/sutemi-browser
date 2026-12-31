@@ -31,6 +31,7 @@ jobs:
 
       - name: Check JS module syntax
         run: |
+          node --check configs/autoconfig/sutemi-bootstrap.js
           node --check browser/shared/search-ai.mjs
           node --check browser/shared/state.mjs
           node --check browser/modules/SutemiSearchAi.sys.mjs

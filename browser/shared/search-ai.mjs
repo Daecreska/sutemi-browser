@@ -75,8 +75,8 @@ export const MEMORY_PROFILES = [
       'dom.ipc.processCount.webIsolated': 2,
       'browser.tabs.unloadOnLowMemory': true,
       'browser.tabs.min_inactive_duration_before_unload': 900000,
-      'browser.low_commit_space_threshold_mb': 384,
-      'browser.low_commit_space_threshold_percent': 8,
+      'browser.low_commit_space_threshold_mb': 1536, // Windows 11 (~13.9 GB RAM)
+      'browser.low_commit_space_threshold_percent': 8, // Linux-only (ignored on Windows 11)
       'browser.sessionstore.restore_on_demand': true,
       'browser.sessionstore.restore_pinned_tabs_on_demand': true,
       'browser.sessionstore.restore_hidden_tabs': false,
@@ -122,8 +122,8 @@ export const MEMORY_PROFILES = [
       'dom.ipc.processCount.webIsolated': 1,
       'browser.tabs.unloadOnLowMemory': true,
       'browser.tabs.min_inactive_duration_before_unload': 300000,
-      'browser.low_commit_space_threshold_mb': 512,
-      'browser.low_commit_space_threshold_percent': 10,
+      'browser.low_commit_space_threshold_mb': 3072, // Windows 11 (~13.9 GB RAM)
+      'browser.low_commit_space_threshold_percent': 10, // Linux-only (ignored on Windows 11)
       'browser.sessionstore.restore_on_demand': true,
       'browser.sessionstore.restore_pinned_tabs_on_demand': true,
       'browser.sessionstore.restore_hidden_tabs': false,
@@ -170,8 +170,8 @@ export const MEMORY_PROFILES = [
       'dom.ipc.processCount.webIsolated': 1,
       'browser.tabs.unloadOnLowMemory': true,
       'browser.tabs.min_inactive_duration_before_unload': 120000,
-      'browser.low_commit_space_threshold_mb': 768,
-      'browser.low_commit_space_threshold_percent': 15,
+      'browser.low_commit_space_threshold_mb': 4096, // Windows 11 (~13.9 GB RAM)
+      'browser.low_commit_space_threshold_percent': 15, // Linux-only (ignored on Windows 11)
       'browser.sessionstore.restore_on_demand': true,
       'browser.sessionstore.restore_pinned_tabs_on_demand': true,
       'browser.sessionstore.restore_hidden_tabs': false,

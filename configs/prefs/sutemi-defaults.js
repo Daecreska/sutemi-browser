@@ -51,7 +51,7 @@ pref("browser.search.separatePrivateDefault", false);
 // alters DPR/timezone/Canvas/WebGL, and causes Google to serve legacy light layouts.
 // Keep RFP OFF by default; use modular FPP with targeted overrides instead.
 pref("privacy.resistFingerprinting", false);
-pref("privacy.resistFingerprinting.pbMode", false);
+pref("privacy.resistFingerprinting.pbmode", false);
 pref("privacy.fingerprintingProtection", true);
 pref("privacy.fingerprintingProtection.pbmode", true);
 pref("privacy.fingerprintingProtection.overrides", "+AllTargets,-CSSPrefersColorScheme,-FrameRate,-JSDateTimeUTC,-CanvasRandomization");
@@ -206,10 +206,13 @@ pref("dom.ipc.processCount", 2);
 pref("dom.ipc.processCount.webIsolated", 1);
 
 // Native Tab Unloader + Sleeping Tabs timer (SutemiSleepingTabs.sys.mjs)
+// Note: min_inactive_duration_before_unload alone does NOT unload tabs without low memory;
+// active timer-based unloading is performed by SutemiSleepingTabs.sys.mjs.
+// Note: low_commit_space_threshold_percent is Linux-only (ignored on Windows 11).
 pref("browser.tabs.unloadOnLowMemory", true);
 pref("browser.tabs.min_inactive_duration_before_unload", 300000); // 5 min idle
-pref("browser.low_commit_space_threshold_mb", 512);
-pref("browser.low_commit_space_threshold_percent", 10);
+pref("browser.low_commit_space_threshold_mb", 3072); // Windows 11 (~13.9 GB RAM)
+pref("browser.low_commit_space_threshold_percent", 10); // Linux-only
 pref("sutemi.memory.profile", "memory-saver");
 pref("sutemi.sleepingTabs.idleMinutes", 5);
 pref("sutemi.sleepingTabs.allowPinnedUnload", false);

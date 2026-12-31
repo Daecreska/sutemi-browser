@@ -625,16 +625,27 @@ jobs:
           New-Item -ItemType Directory -Force -Path $distDir, $prefDir | Out-Null
           Copy-Item -Path "configs\policies\policies.json" -Destination (Join-Path $distDir "policies.json") -Force
 
-          # Official Firefox AutoConfig using defaultPref() so user choices ALWAYS persist across restarts
+          # Official Firefox AutoConfig:
+          # - `defaultPref()` keeps every preference user-overridable across restarts (never pref()/lockPref()).
+          # - Line 1 of `sutemi.cfg` MUST be a `//` comment (Firefox AutoConfig skips line 1).
+          # - `general.config.sandbox_enabled = false` is REQUIRED so `sutemi-bootstrap.js` can access
+          #   Services / ChromeUtils / nsIResProtocolHandler to load SutemiSearchAi.sys.mjs and
+          #   SutemiSleepingTabs.sys.mjs. Security boundary equals write access to `<install_dir>\sutemi.exe`.
           $autoConfigJs = @(
             'pref("general.config.filename", "sutemi.cfg");',
-            'pref("general.config.obscure_value", 0);'
+            'pref("general.config.obscure_value", 0);',
+            'pref("general.config.sandbox_enabled", false);'
           ) -join "`n"
           Set-Content -Path (Join-Path $prefDir "autoconfig.js") -Value $autoConfigJs -Encoding ascii
 
           $rawDefaults = Get-Content "configs\prefs\sutemi-defaults.js" -Raw
-          $cfgBody = $rawDefaults -replace '(?m)^pref\(', 'defaultPref('
-          Set-Content -Path (Join-Path $binDir "sutemi.cfg") -Value ("// SUTEMI default preferences (AutoConfig, unlocked)`n" + $cfgBody) -Encoding utf8
+          $cfgDefaults = $rawDefaults -replace '(?m)^pref\(', 'defaultPref('
+          if ($cfgDefaults -match '(?m)^\s*(pref|lockPref)\(') {
+            throw "sutemi.cfg validation failed: found pref() or lockPref() instead of defaultPref()"
+          }
+          $bootstrapJs = Get-Content "configs\autoconfig\sutemi-bootstrap.js" -Raw
+          $cfgFull = "// SUTEMI AutoConfig (line 1 MUST be a comment; defaults use defaultPref())`n" + $cfgDefaults + "`n`n// --- Privileged module bootstrap (resource://sutemi/) ---`n" + $bootstrapJs
+          Set-Content -Path (Join-Path $binDir "sutemi.cfg") -Value $cfgFull -Encoding utf8
 
           # Bundle offline Sutemi UI assets & privileged ES modules (zero external CDNs)
           New-Item -ItemType Directory -Force -Path "$binDir\sutemi-ui\chrome", "$binDir\sutemi-ui\shared", "$binDir\sutemi-ui\modules", "$binDir\sutemi-ui\newtab", "$binDir\sutemi-ui\settings", "$binDir\sutemi-ui\updates", "$binDir\sutemi-ui\configs\updates" | Out-Null

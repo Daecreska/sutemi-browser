@@ -314,7 +314,7 @@ export function buildUserJsOverrides(state, sutemiThemeId = 'dark') {
     '',
     '// --- Privacy & Fingerprinting Protection ---',
     `user_pref("privacy.resistFingerprinting", ${formatPrefValue(rfpOn)});`,
-    `user_pref("privacy.resistFingerprinting.pbMode", ${formatPrefValue(rfpOn)});`,
+    `user_pref("privacy.resistFingerprinting.pbmode", ${formatPrefValue(rfpOn)});`,
     `user_pref("privacy.fingerprintingProtection", ${formatPrefValue(!rfpOn)});`,
     `user_pref("privacy.fingerprintingProtection.pbmode", ${formatPrefValue(!rfpOn)});`,
     `user_pref("privacy.fingerprintingProtection.overrides", "+AllTargets,-CSSPrefersColorScheme,-FrameRate,-JSDateTimeUTC,-CanvasRandomization");`,

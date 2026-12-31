@@ -3,7 +3,7 @@
 ## Цель
 1. Устранить устаревший белый/немецкий интерфейс Google Search и Google Images в SUTEMI.
 2. Убрать партнёрские параметры Firefox (`client=firefox-b-d`, `channel=entpr`) и перевести картинки с `tbm=isch` на `udm=2`.
-3. Добавить «Режим ИИ» (`udm=50`) с гарантированной нулевой локальной историей, изоляцией cookies от основного Google-аккаунта и 1-клик очисткой.
+3. Добавить «Режим ИИ» (`udm=50`) с изоляцией от основного Google-аккаунта, удалением локальной истории запущенным модулем `SutemiSearchAi.sys.mjs`, 1-клик очисткой и fallback в нативное приватное окно.
 
 ## Архитектура (без правок исходников Firefox вручную)
 - **Политики (`configs/policies/policies.json` → `SearchEngines`)**:
@@ -11,19 +11,27 @@
   - `Google Картинки` (`@img`): `udm=2&hl=ru`.
   - `Google Видео` (`@vid`): `udm=7&hl=ru`.
   - `Google Режим ИИ` (`@ai`): `udm=50&hl=ru`.
-- **Чистые настройки (`configs/prefs/sutemi-defaults.js` и `user.js`)**:
-  - `privacy.resistFingerprinting = false` и `privacy.resistFingerprinting.pbMode = false` (RFP принудительно выставляет `prefers-color-scheme: light` и ломает вёрстку Google).
-  - `privacy.fingerprintingProtection = true` с исключениями `+AllTargets,-CSSPrefersColorScheme,-FrameRate,-JSDateTimeUTC,-CanvasRandomization`.
+  - **Для существующих (старых) профилей:** Firefox кэширует список поисковиков в `<profile>\search.json.mozlz4`. Закройте браузер и удалите `search.json.mozlz4`, чтобы обновлённый блок `SearchEngines` из `policies.json` перечитался заново.
+- **Чистые настройки (`configs/prefs/sutemi-defaults.js` → `sutemi.cfg` через `defaultPref(...)` и `user.js`)**:
+  - `privacy.resistFingerprinting = false` и `privacy.resistFingerprinting.pbmode = false` (строчная `m`! RFP принудительно выставляет `prefers-color-scheme: light` и ломает вёрстку Google).
+  - `privacy.fingerprintingProtection = true` и `privacy.fingerprintingProtection.pbmode = true`.
+  - `privacy.fingerprintingProtection.overrides = "+AllTargets,-CSSPrefersColorScheme,-FrameRate,-JSDateTimeUTC,-CanvasRandomization"`.
+    - `-CSSPrefersColorScheme` сохраняет тёмную тему (`prefers-color-scheme: dark`).
+    - `-CanvasRandomization` предотвращает порчу миниатюр/canvas в Google Картинках.
+    - `-FrameRate` и `-JSDateTimeUTC` предотвращают рывки анимаций и сдвиг часового пояса.
   - `layout.css.prefers-color-scheme.content-override = 0` (нативная тёмная тема сайтов).
   - `intl.accept_languages = "ru-RU,ru,en-US,en"` и `privacy.spoof_english = 0`.
   - `browser.display.background_color.dark = "#0b0d11"` (убирает белую вспышку при открытии вкладок).
+- **Точка входа загрузки модулей (`configs/autoconfig/sutemi-bootstrap.js`, встраивается в `sutemi.cfg`)**:
+  - `defaults\pref\autoconfig.js` задаёт `general.config.filename = "sutemi.cfg"`, `general.config.obscure_value = 0` и `general.config.sandbox_enabled = false`.
+  - **Компромисс безопасности:** `general.config.sandbox_enabled = false` даёт `sutemi.cfg` полные права chrome/XPCOM (необходимы для `Services`, `ChromeUtils` и `nsIResProtocolHandler`). Граница доверия равна правам записи в папку установки рядом с `sutemi.exe` (защищается NTFS ACL и проверкой SHA-256).
+  - Первая строка `sutemi.cfg` — комментарий `//`, все настройки по умолчанию записаны через `defaultPref(...)` (никогда `pref(...)` и не `lockPref(...)`).
+  - Bootstrap регистрирует `resource://sutemi/` → `<GreD>/sutemi-ui/`, вызывает `ChromeUtils.importESModule("resource://sutemi/modules/SutemiSearchAi.sys.mjs")`, `SutemiSearchAi.init()`, и подписывается на `browser-delayed-startup-finished` (+ уже открытые окна `navigator:browser`).
 - **Привилегированный модуль (`browser/modules/SutemiSearchAi.sys.mjs`)**:
-  - Регистрирует эфемерный контейнер `ИИ (Без истории)` (`ContextualIdentityService`).
-  - Перехватывает `http-on-modify-request` для `*.google.*/search*`:
-    - применяет opt-in `sutemi.google.search.webcompatUa` (по умолчанию `false`),
-    - отслеживает URL `udm=50` для гарантированного удаления из `places.sqlite`.
-  - При вызове `openAiMode(win, queryOrUrl)` открывает вкладку в изолированном контейнере с `disableHistory: true` (или в Private Browsing) и очищает контейнер через `Services.clearData.deleteDataFromOriginAttributesPattern` при закрытии вкладки.
-  - Вырезает трекинговые параметры `client`, `channel`, `ei`, `ved`, `sxsrf`, `gs_lp`, `gs_lcrp`, `oq`, `uact`, `aqs`, `sourceid`, `ie`, сохраняя `q`, `udm`, `hl`, `sca_esv`, `start`, `safe`, `lr`, `tbs`.
+  - Регистрирует контейнер `ИИ (Без истории)` (`ContextualIdentityService`).
+  - Перехватывает `http-on-modify-request` для `*.google.*/search*` (opt-in `sutemi.google.search.webcompatUa`, по умолчанию `false`, и сбор URL `udm=50` в `_trackedAiUrls`).
+  - **Честно про `disableHistory`:** это НЕ нативное свойство Firefox `contextualIdentities` и не гарантированная опция `gBrowser.addTab`. Реальное удаление истории/cookies/кэша выполняет именно запущенный `SutemiSearchAi.sys.mjs` через `PlacesUtils.history.remove(...)` и `Services.clearData.deleteDataFromOriginAttributesPattern({ userContextId })` при закрытии вкладки (`TabClose`) или по кнопке `wipeAiSession()`.
+  - **Fallback при отсутствии/сбое модуля:** открывает «Режим ИИ» в нативном **приватном окне** (`openTrustedLinkIn(url, "window", { private: true })` / `OpenBrowserWindow({ private: true })`). В обычной веб-вкладке без загруженного модуля защиты истории нет — интерфейс New Tab прямо предупреждает об этом и рекомендует `Ctrl+Shift+P`.
 
 ## Честные ограничения и риски
 - **Облачный Google «Режим ИИ» (`udm=50`):** текст запроса физически отправляется на серверы Google. Ни один браузер не может запретить Google обрабатывать полученный запрос. SUTEMI гарантирует только локальную чистоту и изоляцию.

@@ -125,6 +125,12 @@ test('MEMORY_PROFILES contain 3 distinct tiers with verified Firefox 162.0.2 pre
   assert.equal(saver.prefs['dom.ipc.processPrelaunch.enabled'], false);
   assert.equal(ultra.prefs['dom.ipc.processPrelaunch.enabled'], false);
 
+  assert.equal(bal.prefs['browser.low_commit_space_threshold_mb'], 1536);
+  assert.equal(saver.prefs['browser.low_commit_space_threshold_mb'], 3072);
+  assert.equal(ultra.prefs['browser.low_commit_space_threshold_mb'], 4096);
+  assert.ok(bal.prefs['browser.low_commit_space_threshold_mb'] < saver.prefs['browser.low_commit_space_threshold_mb']);
+  assert.ok(saver.prefs['browser.low_commit_space_threshold_mb'] < ultra.prefs['browser.low_commit_space_threshold_mb']);
+
   assert.ok(bal.prefs['browser.cache.memory.capacity'] > saver.prefs['browser.cache.memory.capacity']);
   assert.ok(saver.prefs['browser.cache.memory.capacity'] > ultra.prefs['browser.cache.memory.capacity']);
   assert.equal(saver.prefs['browser.sessionhistory.max_total_viewers'], 0);

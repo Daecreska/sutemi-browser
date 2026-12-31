@@ -7,7 +7,7 @@
 ## 1. Диагноз исходных проблем
 
 1. **Белый фон Google и сброс тёмной темы:**
-   - В `configs/prefs/sutemi-defaults.js` отсутствовали `privacy.resistFingerprinting = false`, `privacy.resistFingerprinting.pbMode = false`, `privacy.fingerprintingProtection.overrides` (`-CSSPrefersColorScheme`) и `browser.display.background_color.dark = "#0b0d11"`. CI упаковывает именно `sutemi-defaults.js` через AutoConfig `sutemi.cfg`, поэтому в режиме строгой защиты / приватном окне сайты могли принудительно получать светлую тему (`prefers-color-scheme: light`).
+   - В `configs/prefs/sutemi-defaults.js` отсутствовали `privacy.resistFingerprinting = false`, `privacy.resistFingerprinting.pbmode = false`, `privacy.fingerprintingProtection.overrides` (`-CSSPrefersColorScheme`) и `browser.display.background_color.dark = "#0b0d11"`. CI упаковывает именно `sutemi-defaults.js` через AutoConfig `sutemi.cfg`, поэтому в режиме строгой защиты / приватном окне сайты могли принудительно получать светлую тему (`prefers-color-scheme: light`).
 2. **Устаревший/партнёрский Google (`client=firefox-b-d&channel=entpr`, `tbm=isch`):**
    - В `configs/policies/policies.json` не было блока `SearchEngines`, поэтому Firefox `162.0.2` использовал встроенный партнёрский движок Google.
    - `browser/newtab/core.mjs` не поддерживал `udm=2` (Картинки), `udm=7` (Видео), `udm=50` (Режим ИИ), `hl=ru`, Яндекс и шаблон своего поисковика.
@@ -29,9 +29,9 @@
 | `dom.ipc.processCount` | `4` | `2` | `1` | Подтверждён | Меньше процессов — меньше ОЗУ, но ниже изоляция вкладок при падении |
 | `dom.ipc.processCount.webIsolated` | `2` | `1` | `1` | Подтверждён | На `ultra-light` вкладки одного сайта делят 1 процесс |
 | `browser.tabs.unloadOnLowMemory` | `true` | `true` | `true` | Подтверждён | Нативная выгрузка неактивных вкладок при нехватке ОЗУ |
-| `browser.tabs.min_inactive_duration_before_unload` | `900000` (15 мин) | `300000` (5 мин) | `120000` (2 мин) | Подтверждён | На `ultra-light` старые вкладки чаще перезагружаются |
-| `browser.low_commit_space_threshold_mb` | `384` | `512` | `768` | Подтверждён (Win/Linux) | Более ранняя автоматическая выгрузка вкладок |
-| `browser.low_commit_space_threshold_percent` | `8` | `10` | `15` | Подтверждён (Win/Linux) | Порог свободного commit space Windows |
+| `browser.tabs.min_inactive_duration_before_unload` | `900000` (15 мин) | `300000` (5 мин) | `120000` (2 мин) | Подтверждён | **Сам по себе вкладки не выгружает** без нехватки ОЗУ — активную выгрузку по таймеру делает запущенный `SutemiSleepingTabs.sys.mjs` |
+| `browser.low_commit_space_threshold_mb` | `1536` | `3072` | `4096` | Подтверждён (Windows) | Реалистичный порог свободного commit space для Windows 11 (~13,9 ГБ ОЗУ) |
+| `browser.low_commit_space_threshold_percent` | `8` | `10` | `15` | **Linux-only** | **На Windows 11 НЕ применяется** (оставлен только для совместимости профилей на Linux) |
 | `browser.sessionstore.restore_on_demand` | `true` | `true` | `true` | Подтверждён | Не грузит все вкладки сразу при старте |
 | `browser.sessionstore.restore_pinned_tabs_on_demand` | `true` | `true` | `true` | Подтверждён | Ленивый старт закреплённых вкладок |
 | `browser.sessionstore.restore_hidden_tabs` | `false` | `false` | `false` | Подтверждён | Скрытые вкладки не едят ОЗУ |
@@ -67,10 +67,13 @@
 - `browser.display.background_color.dark = "#0b0d11"`
 - `intl.accept_languages = "ru-RU,ru,en-US,en"`
 - `privacy.spoof_english = 0`
-- `privacy.resistFingerprinting = false` и `privacy.resistFingerprinting.pbMode = false` (включаются только вручную)
-- `privacy.fingerprintingProtection = true` и `privacy.fingerprintingProtection.pbmode = true`
+- `privacy.resistFingerprinting = false` и `privacy.resistFingerprinting.pbmode = false` (строчная `m`! Включаются только вручную)
+- `privacy.fingerprintingProtection = true` и `privacy.fingerprintingProtection.pbmode = true` (строчная `m`)
 - `privacy.fingerprintingProtection.overrides = "+AllTargets,-CSSPrefersColorScheme,-FrameRate,-JSDateTimeUTC,-CanvasRandomization"`
+  - `-CSSPrefersColorScheme` сохраняет тёмную тему; `-CanvasRandomization` не ломает миниатюры Google Images; `-FrameRate` и `-JSDateTimeUTC` защищают плавность и локальное время.
 - `sutemi.google.search.webcompatUa = false` (строго opt-in для `*.google.*/search*`, не глобально)
+- **Старые профили:** при обновлении блока `SearchEngines` в `policies.json` удалите `<profile>\search.json.mozlz4` при закрытом браузере.
+- **AutoConfig (`sutemi.cfg`):** строка 1 — комментарий `//`, все настройки — только `defaultPref(...)`; для загрузки `SutemiSearchAi.sys.mjs` и `SutemiSleepingTabs.sys.mjs` в `defaults\pref\autoconfig.js` включён `general.config.sandbox_enabled = false` (граница доверия равна правам записи рядом с `sutemi.exe`).
 
 ---
 
@@ -85,7 +88,9 @@
 [SUTEMI — SutemiSearchAi.sys.mjs]
   • Очищает client/channel и (опционально) ei/ved/sxsrf
   • Добавляет hl=ru и udm=50
-  • Открывает в эфемерном контейнере «ИИ (Без истории)» (disableHistory: true)
+  • Открывает в контейнере «ИИ (Без истории)» (или fallback: приватное окно)
+  • ⚠️ disableHistory НЕ нативное свойство contextualIdentities —
+    чистку истории/cookies выполняет именно запущенный SutemiSearchAi.sys.mjs
   • Отдельный userContextId → НЕТ cookies основного Google-аккаунта
         │
         ▼  (HTTPS)

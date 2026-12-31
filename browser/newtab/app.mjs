@@ -343,19 +343,24 @@ function launchAiMode(queryText = '') {
   const target = trimmed
     ? resolveOmniboxTarget(trimmed, 'google', { mode: 'ai', lang: prefs.googleLang })
     : `https://www.google.com/search?udm=50&hl=${prefs.googleLang === 'system' ? 'ru' : prefs.googleLang}`;
-  if (dispatchSutemiCommand('openAiMode', { url: target, query: trimmed })) {
-    showToast('Открыто в изолированном контейнере «ИИ (Без истории)».');
+  const bridge = window.SutemiBridge;
+  if (bridge && typeof bridge.openAiMode === 'function') {
+    const res = bridge.openAiMode({ url: target, query: trimmed });
+    if (res?.mode === 'private_browsing_fallback') {
+      showToast('Модуль SutemiSearchAi недоступен — открыто в нативном приватном окне.');
+    } else {
+      showToast('Открыто в изолированном контейнере «ИИ (Без истории)» (очистка модулем SutemiSearchAi).');
+    }
     return;
   }
   prefs = mergePrefs({ ...prefs, searchMode: 'ai' });
   saveJson(STORAGE_KEYS.newtabPrefs, prefs);
   renderSearchModes();
   if (trimmed) {
-    showToast('Preview: в полной сборке открывается в контейнере «ИИ (Без истории)».');
-    window.location.assign(target);
+    showToast('Модуль SutemiSearchAi не загружен: в обычной вкладке защиты истории нет. Используйте приватное окно (Ctrl+Shift+P).');
   } else {
     searchInput.focus();
-    showToast('Режим ИИ выбран (udm=50). Введите запрос и нажмите Enter.');
+    showToast('Режим ИИ (udm=50). Без модуля SutemiSearchAi открывайте запрос в приватном окне (Ctrl+Shift+P).');
   }
 }
 
@@ -715,9 +720,18 @@ searchForm.addEventListener('submit', (event) => {
     customTemplate: prefs.customEngineUrl,
   });
   if (!target) return;
-  if (prefs.searchMode === 'ai' && dispatchSutemiCommand('openAiMode', { url: target, query: searchInput.value.trim() })) {
-    showToast('Открыто в изолированном контейнере «ИИ (Без истории)».');
-    return;
+  if (prefs.searchMode === 'ai') {
+    const bridge = window.SutemiBridge;
+    if (bridge && typeof bridge.openAiMode === 'function') {
+      const res = bridge.openAiMode({ url: target, query: searchInput.value.trim() });
+      showToast(
+        res?.mode === 'private_browsing_fallback'
+          ? 'Модуль SutemiSearchAi недоступен — открыто в нативном приватном окне.'
+          : 'Открыто в изолированном контейнере «ИИ (Без истории)».',
+      );
+      return;
+    }
+    showToast('Модуль SutemiSearchAi не загружен: открывая udm=50 здесь, браузер сохранит историю. Для приватности используйте Ctrl+Shift+P.');
   }
   window.location.assign(target);
 });

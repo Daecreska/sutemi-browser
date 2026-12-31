@@ -150,7 +150,7 @@ const requiredPrefs = [
   ['intl.accept_languages', '"ru-RU,ru,en-US,en"'],
   ['privacy.spoof_english', '0'],
   ['privacy.resistFingerprinting', 'false'],
-  ['privacy.resistFingerprinting.pbMode', 'false'],
+  ['privacy.resistFingerprinting.pbmode', 'false'],
   ['privacy.fingerprintingProtection', 'true'],
   ['privacy.fingerprintingProtection.pbmode', 'true'],
   ['privacy.globalprivacycontrol.enabled', 'true'],
@@ -174,6 +174,7 @@ const requiredPrefs = [
   ['dom.ipc.processPrelaunch.enabled', 'false'],
   ['browser.tabs.unloadOnLowMemory', 'true'],
   ['browser.tabs.min_inactive_duration_before_unload', '300000'],
+  ['browser.low_commit_space_threshold_mb', '3072'],
   ['sutemi.google.search.webcompatUa', 'false'],
   ['sutemi.aiMode.noHistory', 'true'],
   ['sutemi.aiMode.isolateGoogleAccount', 'true'],
@@ -196,6 +197,9 @@ for (const { path: relPath, fn } of prefFiles) {
   if (activeLines.includes('javascript.options.mem.high_water_mark')) {
     errors.push(`${relPath}: legacy javascript.options.mem.high_water_mark must not be set (causes GC jank)`);
   }
+  if (activeLines.includes('privacy.resistFingerprinting.pbMode') || activeLines.includes('privacy.fingerprintingProtection.pbMode')) {
+    errors.push(`${relPath}: wrong pref casing "pbMode" — Firefox requires lowercase "pbmode"`);
+  }
   if (/lockPref\("browser\.ai\.control\./.test(activeLines)) {
     errors.push(`${relPath}: browser.ai.control.* must NOT use lockPref (must stay user-toggleable)`);
   }
@@ -212,6 +216,15 @@ for (const { path: relPath, fn } of prefFiles) {
     if (!rx.test(activeLines)) {
       errors.push(`${relPath}: expected ${fn}("${key}", ${val});`);
     }
+  }
+}
+
+// Also enforce lowercase pbmode in browser/settings/model.mjs
+const settingsModelPath = path.resolve('browser/settings/model.mjs');
+if (fs.existsSync(settingsModelPath)) {
+  const settingsModelText = fs.readFileSync(settingsModelPath, 'utf8');
+  if (settingsModelText.includes('privacy.resistFingerprinting.pbMode') || settingsModelText.includes('privacy.fingerprintingProtection.pbMode')) {
+    errors.push('browser/settings/model.mjs: wrong pref casing "pbMode" — Firefox requires lowercase "pbmode"');
   }
 }
 
@@ -288,6 +301,15 @@ if (fs.existsSync(buildWinPath)) {
   if (!wf.includes('defaultPref(') || !wf.includes('autoconfig.js')) {
     errors.push('.github/workflows/build-windows.yml: must package sutemi-defaults.js via AutoConfig defaultPref()');
   }
+  if (!wf.includes('general.config.sandbox_enabled", false')) {
+    errors.push('.github/workflows/build-windows.yml: must set general.config.sandbox_enabled = false so sutemi-bootstrap.js can load .sys.mjs modules');
+  }
+  if (!wf.includes('sutemi-bootstrap.js')) {
+    errors.push('.github/workflows/build-windows.yml: must append configs\\autoconfig\\sutemi-bootstrap.js into sutemi.cfg');
+  }
+  if (!wf.includes('"// SUTEMI AutoConfig')) {
+    errors.push('.github/workflows/build-windows.yml: sutemi.cfg line 1 must start with a // comment');
+  }
   if (!wf.includes('imply_option') || !wf.includes('MOZ_APP_VENDOR')) {
     errors.push('.github/workflows/build-windows.yml: must apply MOZ_APP_VENDOR via imply_option() in browser/moz.configure');
   }
@@ -353,6 +375,7 @@ for (const folder of ['browser', 'branding']) {
 const requiredFiles = [
   'configs/common/mozconfig',
   'configs/windows/mozconfig',
+  'configs/autoconfig/sutemi-bootstrap.js',
   'configs/ublock/sutemi-custom-filters.txt',
   'configs/containers/presets.json',
   'branding/sutemi/configure.sh',

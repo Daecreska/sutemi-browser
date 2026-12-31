@@ -17,10 +17,10 @@
 
 ## 2. Ключевые файлы репозитория
 
-- **Ядро сборки, политики и prefs:** `surfer.json`, `configs/common/mozconfig`, `configs/windows/mozconfig`, `configs/policies/policies.json` (`SearchEngines` + `AIControls` + uBO), `configs/prefs/sutemi-defaults.js`, `configs/prefs/user.js`, `configs/containers/presets.json` (`ai-ephemeral`), `configs/ublock/{sutemi-presets.json,sutemi-custom-filters.txt}`
+- **Ядро сборки, политики и prefs:** `surfer.json`, `configs/common/mozconfig`, `configs/windows/mozconfig`, `configs/policies/policies.json` (`SearchEngines` + `AIControls` + uBO), `configs/prefs/sutemi-defaults.js`, `configs/prefs/user.js`, `configs/autoconfig/sutemi-bootstrap.js`, `configs/containers/presets.json` (`ai-ephemeral`), `configs/ublock/{sutemi-presets.json,sutemi-custom-filters.txt}`
 - **Общая логика и привилегированные модули Firefox 162.0.2:**
   - `browser/shared/{state.mjs,state.test.mjs,search-ai.mjs,search-ai.test.mjs}`
-  - `browser/modules/{SutemiSearchAi.sys.mjs,SutemiSleepingTabs.sys.mjs}`
+  - `browser/modules/{SutemiSearchAi.sys.mjs,SutemiSleepingTabs.sys.mjs}` (загружаются через `sutemi.cfg` + `resource://sutemi/` при `general.config.sandbox_enabled = false`)
   - `patches/series.json`, `patches/specs/{win11-recall-block.md,google-clean-search-and-ai-mode.md,sleeping-tabs-timer.md}`
 - **Интерфейс браузера (нулевые внешние CDN):**
   - `browser/chrome/{tokens.css,userChrome.css,userContent.css}`
@@ -31,7 +31,7 @@
   - `installer/src-tauri/{Cargo.toml,tauri.conf.json,capabilities/default.json,build.rs,src/install_ops.rs,src/main.rs}`
   - `installer/ui/{index.html,styles.css,app.mjs,assets/mascot-placeholder.svg}` (динамический `resolveTauriIpc()`)
 - **Документация и скрипты:** `docs/MEMORY_AND_GOOGLE_AUDIT.md`, `docs/UPDATES_AND_SIGNING.md`, `scripts/{verify-repo.mjs,measure-ram.ps1,setup-dev-profile.ps1,setup-dev-profile.sh}`
-- **CI:** `.github/workflows/{ci-verify.yml,build-windows.yml,build-installer.yml}` (`build-windows.yml` упаковывает `browser/modules/*` в `sutemi-ui\modules`)
+- **CI:** `.github/workflows/{ci-verify.yml,build-windows.yml,build-installer.yml}` (`build-windows.yml` генерирует `autoconfig.js` с `sandbox_enabled = false`, собирает `sutemi.cfg` с первой строкой `//`, `defaultPref(...)` и встроенным `configs\autoconfig\sutemi-bootstrap.js`, и копирует `browser\modules\*` в `sutemi-ui\modules`; для старых профилей после смены `SearchEngines` удалите `search.json.mozlz4`)
 
 ## 3. Команды проверки и запуска
 

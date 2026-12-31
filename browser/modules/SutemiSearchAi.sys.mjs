@@ -3,14 +3,17 @@
  *  1) Stripping Firefox partner attribution (`client=firefox-b-d`, `channel=entpr`)
  *     and upgrading legacy `tbm=isch` -> `udm=2` on Google Search navigations.
  *  2) Ephemeral, isolated AI Mode (`udm=50`) sessions:
- *     - Opens in dedicated ephemeral container ("ИИ (Без истории)") OR Private Browsing
- *     - Never persists udm=50 URLs in places.sqlite history
- *     - Purges formhistory, cookies, localStorage, IndexedDB, Service Workers & cache on close
+ *     - Opens in dedicated container ("ИИ (Без истории)") OR native Private Browsing fallback
+ *     - IMPORTANT: `disableHistory: true` is NOT a native Firefox `contextualIdentities`
+ *       property. Actual history cleanup is performed strictly by THIS running module
+ *       (tracking `udm=50` URLs + `PlacesUtils.history.remove` + `Services.clearData`).
+ *       If this module is not loaded, there is NO history protection in a normal tab.
  *     - Strips aggressive Google tracking params (`ei`, `ved`, `sxsrf`, `gs_lp`, `oq`, etc.)
  *     - Exposes 1-click `wipeAiSession()`
  *  3) Optional isolated User-Agent WebCompat strictly for `*.google.<tld>/search` (OFF by default).
  *
- * NOTE: Requires privileged Gecko chrome context (Firefox 162.0.2 build or AutoConfig).
+ * NOTE: Requires privileged Gecko chrome context (loaded via `sutemi.cfg` AutoConfig bootstrap
+ * with `general.config.sandbox_enabled = false`).
  * Honest privacy boundary: when using cloud Google AI Mode (`udm=50`), the query text
  * itself is transmitted to Google's servers. This module guarantees ZERO local storage,
  * ZERO Google account cookie leakage, and full ephemeral cleanup on the client side.
@@ -176,7 +179,6 @@ export class SutemiSearchAiManager {
       const tab = win.gBrowser.addTab(targetUrl, {
         userContextId: this._aiUserContextId,
         triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
-        disableHistory: true,
       });
       win.gBrowser.selectedTab = tab;
       tab.addEventListener(
@@ -191,9 +193,12 @@ export class SutemiSearchAiManager {
       return tab;
     }
 
-    const { OpenBrowserWindow } = win;
-    if (isolate && typeof OpenBrowserWindow === 'function') {
-      return OpenBrowserWindow({ private: true });
+    // Reliable fallback: native Private Browsing window (`private_browsing`)
+    if (isolate && typeof win.openTrustedLinkIn === 'function') {
+      return win.openTrustedLinkIn(targetUrl, 'window', { private: true });
+    }
+    if (isolate && typeof win.OpenBrowserWindow === 'function') {
+      return win.OpenBrowserWindow({ private: true });
     }
     return win.gBrowser.addTab(targetUrl, {
       triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),

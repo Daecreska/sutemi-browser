@@ -16,7 +16,7 @@ const CHECK_INTERVAL_MS = 30000;
 
 export class SutemiSleepingTabsManager {
   constructor() {
-    this._timerId = null;
+    this._windowTimers = new WeakMap();
     this._lastActiveMap = new WeakMap();
     this._dirtyTabs = new WeakSet();
   }
@@ -156,15 +156,18 @@ export class SutemiSleepingTabsManager {
   }
 
   start(win) {
-    if (this._timerId !== null) return;
-    this._timerId = win.setInterval(() => this.sweepWindow(win), CHECK_INTERVAL_MS);
+    if (!win || this._windowTimers.has(win)) return;
+    const id = win.setInterval(() => this.sweepWindow(win), CHECK_INTERVAL_MS);
+    this._windowTimers.set(win, id);
   }
 
   stop(win) {
-    if (this._timerId !== null && win) {
-      win.clearInterval(this._timerId);
-      this._timerId = null;
-    }
+    if (!win || !this._windowTimers.has(win)) return;
+    const id = this._windowTimers.get(win);
+    this._windowTimers.delete(win);
+    try {
+      win.clearInterval(id);
+    } catch {}
   }
 }
 
