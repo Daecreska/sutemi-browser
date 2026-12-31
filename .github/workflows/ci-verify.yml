@@ -1,9 +1,12 @@
-name: CI Verify (Configs, Policies & Unit Tests)
+name: CI Verify (Configs, Security, Policies & Unit Tests)
 
 on:
   push:
     branches: [main]
   pull_request:
+
+permissions:
+  contents: read
 
 jobs:
   verify:
@@ -11,18 +14,22 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: Set up Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c71c1a5b7ba8b # v4.2.0
         with:
           node-version: "22"
 
       - name: Validate configs, policies, Google/AI/RAM rules
         run: node scripts/verify-repo.mjs
 
-      - name: Run unit tests (Search/AI/RAM, Ephemeral, Web Panels, .sutemi-pack, Character Packs, New Tab, Shared, Settings & Updates)
+      - name: Run automated security hardening audit
+        run: node scripts/security-check.mjs
+
+      - name: Run unit tests (Security, Search/AI/RAM, Ephemeral, Web Panels, .sutemi-pack, Character Packs, New Tab, Shared, Settings & Updates)
         run: |
+          node --test browser/shared/security-hardening.test.mjs
           node --test browser/shared/search-ai.test.mjs
           node --test browser/shared/ephemeral.test.mjs
           node --test browser/shared/web-panels.test.mjs
@@ -58,4 +65,5 @@ jobs:
           node --check browser/updates/model.mjs
           node --check browser/updates/app.mjs
           node --check installer/ui/app.mjs
+          node --check scripts/security-check.mjs
           node --check scripts/verify-repo.mjs

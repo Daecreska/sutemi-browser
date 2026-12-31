@@ -2,8 +2,8 @@
  * SUTEMI — Unified Privileged Bootstrap Entry Point (`SutemiBootstrap.sys.mjs`).
  * Layer 1 (`sutemi-features/` — zero upstream Gecko edits).
  *
- * Called once on `browser-delayed-startup-finished` / first window open via
- * `ChromeUtils.importESModule("resource://sutemi/features/SutemiBootstrap.sys.mjs").SutemiBootstrap.init()`.
+ * Called once from `browser/components/BrowserGlue.sys.mjs` (`_onFirstWindowLoaded`) via
+ * `ChromeUtils.importESModule("resource:///modules/sutemi/features/SutemiBootstrap.sys.mjs").SutemiBootstrap.init()`.
  *
  * Initializes all 5 SUTEMI feature modules:
  *  - SutemiSearchAi.sys.mjs

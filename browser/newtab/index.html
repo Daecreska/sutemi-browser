@@ -3,6 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none';"
+    />
     <title>Новая вкладка — SUTEMI</title>
     <link rel="stylesheet" href="../chrome/tokens.css" />
     <link rel="stylesheet" href="./styles.css" />
@@ -362,7 +366,7 @@
 
         <label class="nt-field">
           <span>Одиночная иллюстрация (автосжатие в WebP ≤1600px)</span>
-          <input id="opt-mascot-file" type="file" accept=".avif,.webp,.png,.jpg,.jpeg,image/avif,image/webp,image/png,image/jpeg,image/svg+xml" />
+          <input id="opt-mascot-file" type="file" accept=".avif,.webp,.png,.jpg,.jpeg,image/avif,image/webp,image/png,image/jpeg" />
         </label>
         <p id="settings-error" class="nt-error" role="alert" hidden></p>
         <div class="nt-dialog-actions">

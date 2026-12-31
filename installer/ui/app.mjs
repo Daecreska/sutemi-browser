@@ -123,17 +123,39 @@ async function initPaths() {
   }
 }
 
-// Custom local mascot upload (zero repo commits)
-document.getElementById('in-art-file').addEventListener('change', (e) => {
+// Custom local mascot upload (raster only, magic-bytes verified, re-encoded to clean WebP)
+document.getElementById('in-art-file').addEventListener('change', async (e) => {
   const file = e.target.files?.[0];
   if (!file || file.size > 3 * 1024 * 1024) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    if (typeof reader.result === 'string' && reader.result.startsWith('data:image/')) {
-      document.getElementById('in-mascot').src = reader.result;
-    }
-  };
-  reader.readAsDataURL(file);
+  try {
+    const h = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+    const isPng = h[0] === 0x89 && h[1] === 0x50 && h[2] === 0x4e && h[3] === 0x47;
+    const isJpeg = h[0] === 0xff && h[1] === 0xd8 && h[2] === 0xff;
+    const isWebp = h[0] === 0x52 && h[1] === 0x49 && h[2] === 0x46 && h[3] === 0x46 && h[8] === 0x57 && h[9] === 0x45 && h[10] === 0x42 && h[11] === 0x50;
+    const isAvif = h[4] === 0x66 && h[5] === 0x74 && h[6] === 0x79 && h[7] === 0x70 && ['avif', 'avis', 'mif1', 'msf1'].includes(String.fromCharCode(h[8], h[9], h[10], h[11]).toLowerCase());
+    if (!isPng && !isJpeg && !isWebp && !isAvif) return;
+
+    const objUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const longest = Math.max(img.naturalWidth || 1, img.naturalHeight || 1);
+        const scale = longest > 1200 ? 1200 / longest : 1;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round((img.naturalWidth || 1) * scale));
+        canvas.height = Math.max(1, Math.round((img.naturalHeight || 1) * scale));
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          document.getElementById('in-mascot').src = canvas.toDataURL('image/webp', 0.85);
+        }
+      } finally {
+        URL.revokeObjectURL(objUrl);
+      }
+    };
+    img.onerror = () => URL.revokeObjectURL(objUrl);
+    img.src = objUrl;
+  } catch {}
 });
 
 document.getElementById('btn-to-options').addEventListener('click', () => {

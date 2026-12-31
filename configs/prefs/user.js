@@ -106,10 +106,26 @@ user_pref("privacy.fingerprintingProtection.overrides", "+AllTargets,-CSSPrefers
 // Referer hygiene (origin only — safe for Google thumbnails/fonts)
 user_pref("network.http.referer.XOriginTrimmingPolicy", 2);
 
-// HTTPS-Only & strict TLS checks
+// HTTPS-Only, strict TLS, CRLite, CT & Site Isolation
 user_pref("dom.security.https_only_mode", true);
+user_pref("dom.security.https_only_mode_pbm", true);
 user_pref("dom.security.https_only_mode_error_page_user_suggestions", true);
+user_pref("security.tls.version.min", 3);
+user_pref("security.ssl.require_safe_negotiation", true);
 user_pref("security.ssl.treat_unsafe_negotiation_as_broken", true);
+user_pref("security.pki.crlite_mode", 2);
+user_pref("security.remote_settings.crlite_filters.enabled", true);
+user_pref("security.pki.certificate_transparency.mode", 2);
+user_pref("security.pki.mitm_canary_issuer.enabled", true);
+user_pref("security.cert_pinning.enforcement_level", 2);
+user_pref("security.mixed_content.block_active_content", true);
+user_pref("security.mixed_content.block_display_content", true);
+user_pref("network.IDN_show_punycode", true);
+user_pref("fission.autostart", true);
+user_pref("pdfjs.enableScripting", false);
+user_pref("xpinstall.signatures.required", true);
+user_pref("network.protocol-handler.warn-external-default", true);
+user_pref("dom.events.asyncClipboard.readText", false);
 user_pref("browser.xul.error_pages.expert_bad_cert", true);
 user_pref("security.tls.enable_0rtt_data", false);
 user_pref("security.OCSP.require", false);
@@ -120,6 +136,7 @@ user_pref("network.trr.mode", 0);
 // Passwords & autofill hygiene
 user_pref("signon.formlessCapture.enabled", false);
 user_pref("signon.privateBrowsingCapture.enabled", false);
+user_pref("signon.management.page.os-auth.enabled", true);
 user_pref("network.auth.subresource-http-auth-allow", 1);
 user_pref("extensions.formautofill.addresses.enabled", false);
 user_pref("extensions.formautofill.creditCards.enabled", false);
@@ -134,10 +151,15 @@ user_pref("permissions.default.microphone", 2);
 user_pref("geo.provider.ms-windows-location", false);
 user_pref("geo.provider.use_geoclue", false);
 
-// Downloads hygiene
+// Downloads & Windows Jump Lists hygiene
 user_pref("browser.download.useDownloadDir", false);
 user_pref("browser.download.always_ask_before_handling_new_types", true);
 user_pref("browser.download.manager.addToRecentDocs", false);
+user_pref("browser.taskbar.lists.enabled", false);
+user_pref("browser.taskbar.lists.frequent.enabled", false);
+user_pref("browser.crashReports.unsubmittedCheck.enabled", false);
+user_pref("sutemi.security.shieldMode", false);
+user_pref("sutemi.privacy.tracelessMode", false);
 
 // History retention baseline
 user_pref("places.history.expiration.max_pages", 30000);
@@ -145,6 +167,7 @@ user_pref("places.history.expiration.max_pages", 30000);
 // WebRTC IP leak protection
 user_pref("media.peerconnection.ice.proxy_only_if_behind_proxy", true);
 user_pref("media.peerconnection.ice.default_address_only", true);
+user_pref("media.peerconnection.ice.no_host", true);
 
 // Native Multi-Account Containers (includes ephemeral AI container)
 user_pref("privacy.userContext.enabled", true);

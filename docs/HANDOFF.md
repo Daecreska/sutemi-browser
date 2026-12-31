@@ -20,25 +20,27 @@
 - **Ядро сборки, политики и prefs:** `surfer.json`, `configs/common/mozconfig`, `configs/windows/mozconfig`, `configs/policies/policies.json` (`SearchEngines` + `AIControls` + uBO), `configs/prefs/sutemi-defaults.js`, `configs/prefs/user.js`, `configs/autoconfig/sutemi-bootstrap.js`, `configs/containers/presets.json` (`ai-ephemeral`), `configs/ublock/{sutemi-presets.json,sutemi-custom-filters.txt}`
 - **Общая логика и привилегированные модули Firefox 162.0.2:**
   - `browser/shared/{state.mjs,state.test.mjs,search-ai.mjs,search-ai.test.mjs}`
-  - `browser/modules/{SutemiSearchAi.sys.mjs,SutemiSleepingTabs.sys.mjs}` (загружаются через `sutemi.cfg` + `resource://sutemi/` при `general.config.sandbox_enabled = false`)
+  - `sutemi-features/*.sys.mjs` и `browser/modules/{SutemiSearchAi.sys.mjs,SutemiSleepingTabs.sys.mjs}` (регистрируются в `browser/modules/sutemi/` через `moz.build` и запускаются из `BrowserGlue.sys.mjs` `_onFirstWindowLoaded` при `general.config.sandbox_enabled = true`)
   - `patches/series.json`, `patches/specs/{win11-recall-block.md,google-clean-search-and-ai-mode.md,sleeping-tabs-timer.md}`
 - **Интерфейс браузера (нулевые внешние CDN):**
   - `browser/chrome/{tokens.css,userChrome.css,userContent.css}`
   - `browser/newtab/{index.html,styles.css,app.mjs,core.mjs,core.test.mjs,assets/}` (переключатель `Все / Картинки / Видео / Режим ИИ`, WebP-сжатие арта, команды памяти и ИИ в `Ctrl+K`)
-  - `browser/settings/{index.html,styles.css,app.mjs,model.mjs,model.test.mjs,art-editor.mjs,assets/}` (выделенные разделы «Поиск Google и движки», «ИИ-функции и Режим ИИ», «Память и производительность»)
-  - `browser/updates/{index.html,styles.css,app.mjs,model.mjs,model.test.mjs}`
+  - `browser/gallery/index.html` (CSP-защищённый статичный каркас галереи `.sutemi-pack`)
+  - `browser/settings/{index.html,styles.css,app.mjs,model.mjs,model.test.mjs,art-editor.mjs,assets/}` (выделенные разделы «Поиск Google и движки», «ИИ-функции и Режим ИИ», «Память и производительность», предупреждение о `cert_pinning = 2` и SSL-антивирусах)
+  - `browser/updates/{index.html,styles.css,app.mjs,model.mjs,model.test.mjs}` (`connect-src 'none'` до включения канала релизов)
 - **Установщик Windows (Rust + Tauri 2 / WebView2):**
   - `installer/src-tauri/{Cargo.toml,tauri.conf.json,capabilities/default.json,build.rs,src/install_ops.rs,src/main.rs}`
-  - `installer/ui/{index.html,styles.css,app.mjs,assets/mascot-placeholder.svg}` (динамический `resolveTauriIpc()`)
-- **Документация и скрипты:** `docs/MEMORY_AND_GOOGLE_AUDIT.md`, `docs/UPDATES_AND_SIGNING.md`, `scripts/{verify-repo.mjs,measure-ram.ps1,setup-dev-profile.ps1,setup-dev-profile.sh}`
-- **CI:** `.github/workflows/{ci-verify.yml,build-windows.yml,build-installer.yml}` (`build-windows.yml` генерирует `autoconfig.js` с `sandbox_enabled = false`, собирает `sutemi.cfg` с первой строкой `//`, `defaultPref(...)` и встроенным `configs\autoconfig\sutemi-bootstrap.js`, и копирует `browser\modules\*` в `sutemi-ui\modules`; для старых профилей после смены `SearchEngines` удалите `search.json.mozlz4`)
+  - `installer/ui/{index.html,styles.css,app.mjs,assets/mascot-placeholder.svg}` (динамический `resolveTauriIpc()`, magic bytes + WebP-перекодирование)
+- **Документация и скрипты:** `SECURITY.md`, `docs/{SECURITY.md,MEMORY_AND_GOOGLE_AUDIT.md,UPDATES_AND_SIGNING.md}`, `scripts/{verify-repo.mjs,security-check.mjs,measure-ram.ps1,setup-dev-profile.ps1,setup-dev-profile.sh}`
+- **CI:** `.github/workflows/{ci-verify.yml,ci-privacy-audit.yml,build-windows.yml,build-installer.yml}` (все Actions закреплены по 40-символьному SHA, `permissions: contents: read`, отдельный `publish-release` с `contents: write`; `build-windows.yml` держит `sandbox_enabled = true`, проверяет все prefs по реальному tarball в `$GITHUB_STEP_SUMMARY`, регистрирует модули в `browser/modules/sutemi/` + `BrowserGlue.sys.mjs` и проверяет `dist\bin` / `omni.ja`; `build-installer.yml` проверяет `dumpbin /dependents` на отсутствие `WebView2Loader.dll` и выгружает `Cargo.lock`)
 
 ## 3. Команды проверки и запуска
 
-### Локальная проверка конфигов, модулей и unit-тестов (Node 22)
+### Локальная проверка конфигов, безопасности, модулей и unit-тестов (Node 22)
 ```bash
 node scripts/verify-repo.mjs
-node --test browser/shared/search-ai.test.mjs browser/shared/state.test.mjs browser/newtab/core.test.mjs browser/settings/model.test.mjs browser/updates/model.test.mjs
+node scripts/security-check.mjs
+node --test browser/shared/security-hardening.test.mjs browser/shared/search-ai.test.mjs browser/shared/ephemeral.test.mjs browser/shared/web-panels.test.mjs browser/shared/sutemi-pack.test.mjs browser/shared/character-packs.test.mjs browser/shared/state.test.mjs browser/newtab/core.test.mjs browser/settings/model.test.mjs browser/updates/model.test.mjs
 ```
 
 ### Быстрый dev-профиль на Windows 11
@@ -67,7 +69,7 @@ powershell -ExecutionPolicy Bypass -File scripts\measure-ram.ps1 -ProcessName su
   - После закрытия вкладки запрос отсутствует в `Ctrl+H` и cookies контейнера пусты.
   - Локальный режим проверяется с запущенной Ollama (`http://127.0.0.1:11434`).
 - **ОЗУ и Sleeping Tabs:**
-  - Сравнить JSON-отчёты `scripts\measure-ram.ps1` для `balanced`, `memory-saver`, `ultra-light`.
+  - Сравнить JSON-отчёты `scripts\measure-ram.ps1` для `balanced`, `memory-saver`, `ultra-light`, `hardened`.
   - Убедиться, что вкладки со звуком, WebRTC, PiP, закреплённые и с несохранёнными формами не выгружаются.
   - Проверить `about:processes`, `about:unloads`, `about:memory`.
 - **Установщик и AIControls:**
@@ -82,7 +84,16 @@ powershell -ExecutionPolicy Bypass -File scripts\measure-ram.ps1 -ProcessName su
 | **Фаза B** | `sutemi-features/SutemiWebPanels.sys.mjs` + `browser/shared/web-panels.mjs` (Telegram/Discord/Local AI/Notes, lazy create, auto-suspend, Split View) и `sutemi-features/SutemiEphemeral.sys.mjs` + `browser/shared/ephemeral.mjs` (`Alt+СКМ`/`Alt+Enter`, `PlacesUtils`/`clearData`, crash-recovery, fallback в приватное окно) | Готово (модули и unit-тесты зелёные; XUL/DOM интеграция в живом окне Firefox требует Windows/CI) |
 | **Фаза C1** | Открытая спецификация `docs/SUTEMI_PACK_SPEC.md`, валидатор `browser/shared/sutemi-pack.mjs` + тесты и менеджер `sutemi-features/SutemiPackManager.sys.mjs` (`nsIZipReader`, защита от Zip-Slip, лимиты `16 МиБ` / `12` файлов / без JS/HTML/SVG/GIF/MP4/Live2D) | Готово (интерактивная страница `sutemi://gallery` и UI-боковая рейка Web-панелей — следующий шаг) |
 
-## 6. Честный статус ограничений текущего контейнера
+## 6. Аудит безопасности и Hardening (P0–P3)
 
-- **Проверено в Linux-контейнере:** `node scripts/verify-repo.mjs`, все `node --test` наборы (`search-ai`, `ephemeral`, `web-panels`, `sutemi-pack`, `character-packs`, `state`, `newtab`, `settings`, `updates`), `node --check` для всех `.mjs` и `.sys.mjs`, а также сборка/линт корневого Vite/React шаблона.
-- **Требует Windows 11 / GitHub Actions:** компиляция Firefox `162.0.2` через `build-windows.yml`, реальная работа `sutemi.cfg` + `SutemiBootstrap.sys.mjs` и `nsIClearDataService` / `nsIZipReader` в живом Gecko, `cargo test`/`cargo build --release` для `installer/src-tauri/`, реальные размеры `.zip` vs `.7z (LZMA2)`, замеры `WorkingSet64`/`PrivateMemorySize64` через `scripts/measure-ram.ps1`, проверка Google `udm=50` с немецкого IP (EU) и подпись SignPath/Certum.
+| Приоритет | Изменения | Статус |
+| --- | --- | --- |
+| **P0** | Возвращён RLBox (удалён `--without-wasm-sandboxed-libraries`), возвращён `general.config.sandbox_enabled = true` + `chrome.manifest`, запрещён `image/svg+xml` в загрузках + проверка magic bytes + перекодирование в WebP, строгий CSP без `'unsafe-inline'` на всех страницах и в Tauri, hardened Rust-установщик (single-FD SHA-256 + rewind, Zip-Slip, symlink/reparse point, Zip-Bomb лимиты, `SetDefaultDllDirectories`), пиннинг всех GitHub Actions по 40-символьному SHA, `permissions: contents: read` + отдельный job `publish-release`, шаг `cargo audit` | Готово (код + unit/CI-проверки; компиляция Firefox/Tauri и `wasi-sysroot` требуют Windows/CI) |
+| **P1** | Проверенные prefs (`fission.autostart`, `https_only_mode_pbm`, `security.tls.version.min = 3`, `crlite_mode = 2`, `certificate_transparency.mode = 2`, `mitm_canary_issuer`, `cert_pinning = 2`, `mixed_content.block_*`, `IDN_show_punycode`, `pdfjs.enableScripting = false`, `xpinstall.signatures.required = true`, `asyncClipboard.readText = false`, `ice.no_host = true`), 4-й профиль `hardened`, честное предупреждение в `ultra-light`, переключаемый `SHIELD_MODE_PREFS` | Готово и проверено |
+| **P2** | `TRACELESS_MODE_PREFS` (`sutemi.privacy.tracelessMode`), выключены Jump Lists (`browser.taskbar.lists.*`), `browser.crashReports.unsubmittedCheck.enabled = false`, `signon.management.page.os-auth.enabled = true`, ноль `MOZ_LOG`, честная заметка про Windows Attachment Manager (`saveZoneInformation`) | Готово и проверено |
+| **P3** | Hardened `validateLocalAiEndpoint` + `safeLocalAiFetchOptions()` (`redirect: 'error'`), hardened `sutemi-pack.mjs` (Windows reserved names, symlink, magic bytes, XSS-фильтр), `SECURITY.md`, `docs/SECURITY.md`, `scripts/security-check.mjs`, `browser/shared/security-hardening.test.mjs`, обновлённый `scripts/verify-repo.mjs` | Готово и проверено |
+
+## 7. Честный статус ограничений текущего контейнера
+
+- **Проверено в Linux-контейнере:** `node scripts/verify-repo.mjs`, `node scripts/security-check.mjs`, все `node --test` наборы (`security-hardening`, `search-ai`, `ephemeral`, `web-panels`, `sutemi-pack`, `character-packs`, `state`, `newtab`, `settings`, `updates`, итого 45/45), `node --check` для всех 35 `.mjs`/`.js`/`.sys.mjs` файлов и сборка/линт корневого шаблона (`compile_applet` / `lint_applet`). Воркфлоу проверены `security-check.mjs` (модуль PyYAML в контейнере не установлен, полный разбор YAML выполнит GitHub Actions).
+- **Требует Windows 11 / GitHub Actions:** компиляция Firefox `162.0.2` с RLBox (`wasm-ld` / `wasi-sysroot`), реальная загрузка `SutemiBootstrap.sys.mjs` через `chrome.manifest` / `omni.ja` при `sandbox_enabled = true`, `cargo audit` (после фиксации `Cargo.lock`) и `cargo test` / `cargo build --release` с проверкой `SetDefaultDllDirectories` + `WebView2Loader.dll`, реальные размеры `.zip` vs `.7z (LZMA2)`, замеры ОЗУ, настройка `Primary Password` / Windows Hello, проверка TLS/CRLite/`about:support`, Google `udm=50` с EU IP и подпись SignPath/Certum.

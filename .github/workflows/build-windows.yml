@@ -12,7 +12,7 @@ on:
       - "v*"
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   NODE_VERSION: "22"
@@ -32,17 +32,19 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c71c1a5b7ba8b # v4.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
 
-      - name: Pre-build config & JS unit test check
+      - name: Pre-build config, security audit & JS unit test check
         shell: pwsh
         run: |
           node scripts/verify-repo.mjs
+          node scripts/security-check.mjs
+          node --test browser/shared/security-hardening.test.mjs
           node --test browser/shared/search-ai.test.mjs
           node --test browser/shared/ephemeral.test.mjs
           node --test browser/shared/web-panels.test.mjs
@@ -115,13 +117,14 @@ jobs:
           Get-PSDrive -PSProvider FileSystem | Select-Object Name, Used, Free | Format-Table -AutoSize
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.4.0
         with:
           python-version: "3.12"
 
       - name: Set up Rust (stable MSVC)
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
+          toolchain: stable
           targets: x86_64-pc-windows-msvc
 
       - name: Install MozillaBuild 4.x & sccache
@@ -169,7 +172,7 @@ jobs:
       - name: Restore sccache (non-fatal)
         id: sccache-restore
         continue-on-error: true
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@1bcd26cc9e9b818f05140fef396b24d7732b1359 # v4.1.0
         with:
           path: ${{ env.SCCACHE_DIR }}
           key: sutemi-win-sccache-${{ hashFiles('surfer.json', 'configs/**/*.mozconfig') }}-${{ github.run_id }}
@@ -243,6 +246,104 @@ jobs:
           "FF_VERSION=$ffVer" | Out-File -FilePath $env:GITHUB_ENV -Append
           Write-Host "ENGINE_DIR=$engineDir"
           Get-PSDrive -PSProvider FileSystem | Select-Object Name, Used, Free | Format-Table -AutoSize
+
+      - name: Verify all SUTEMI prefs exist in extracted Firefox source tree
+        shell: pwsh
+        run: |
+          $auditPy = @'
+          import os, pathlib, re
+
+          engine = pathlib.Path(os.environ["ENGINE_DIR"])
+          pref_sources = [
+              pathlib.Path("configs/prefs/sutemi-defaults.js"),
+              pathlib.Path("configs/prefs/user.js"),
+          ]
+          search_dirs = [
+              engine / "modules" / "libpref" / "init",
+              engine / "browser" / "app" / "profile",
+              engine / "toolkit",
+              engine / "browser" / "components",
+          ]
+          watched = {
+              "dom.events.asyncClipboard.readText",
+              "browser.taskbar.lists.enabled",
+              "pdfjs.enableScripting",
+              "security.cert_pinning.enforcement_level",
+          }
+
+          # Collect unique non-sutemi.* prefs from active lines
+          prefs = set()
+          for src in pref_sources:
+              if not src.exists():
+                  continue
+              for line in src.read_text(encoding="utf-8").splitlines():
+                  s = line.strip()
+                  if s.startswith("//") or s.startswith("/*") or s.startswith("*"):
+                      continue
+                  m = re.match(r'(?:user_)?pref\(\s*"([^"]+)"\s*,', s)
+                  if m:
+                      name = m.group(1)
+                      if not name.startswith("sutemi."):
+                          prefs.add(name)
+
+          # Build combined corpus once for fast exact substring matching across Firefox tree
+          corpus_parts = []
+          allowed_exts = {".yaml", ".js", ".mjs", ".sys.mjs", ".cpp", ".h", ".in", ".ftl", ".properties"}
+          for base in search_dirs:
+              if not base.exists():
+                  continue
+              for p in base.rglob("*"):
+                  if not p.is_file():
+                      continue
+                  name_low = p.name.lower()
+                  if not any(name_low.endswith(ext) for ext in allowed_exts):
+                      continue
+                  try:
+                      if p.stat().st_size > 2 * 1024 * 1024:
+                          continue
+                      corpus_parts.append(p.read_text(encoding="utf-8", errors="ignore"))
+                  except OSError:
+                      continue
+          corpus = "\n".join(corpus_parts)
+
+          found = []
+          missing = []
+          for name in sorted(prefs):
+              if name in corpus:
+                  found.append(name)
+              else:
+                  missing.append(name)
+
+          summary_lines = [
+              f"## Firefox `{os.environ.get('FF_VERSION', '')}` Pref Verification",
+              f"- Проверено prefs (без `sutemi.*`): **{len(prefs)}**",
+              f"- Найдено в исходниках Firefox: **{len(found)}**",
+              f"- Не найдено (кандидаты на проверку/устаревшие): **{len(missing)}**",
+              "",
+              "### Ключевые проверенные prefs",
+          ]
+          for key in sorted(watched):
+              status = "FOUND" if key in found else "MISSING"
+              summary_lines.append(f"- `{key}`: **{status}**")
+
+          if missing:
+              summary_lines.append("")
+              summary_lines.append("### Не найдены в `modules/libpref/init/`, `browser/app/profile/`, `toolkit/`, `browser/components/`")
+              for name in missing:
+                  summary_lines.append(f"- `{name}`")
+                  print(f"::warning title=Missing Firefox pref::{name} not found in Firefox source tree")
+
+          report = "\n".join(summary_lines) + "\n"
+          print(report)
+          step_summary = os.environ.get("GITHUB_STEP_SUMMARY")
+          if step_summary:
+              with open(step_summary, "a", encoding="utf-8") as fh:
+                  fh.write(report)
+          '@
+          $cleanAuditPy = ($auditPy -split "`r?`n" | ForEach-Object { $_.TrimEnd() }) -join "`n"
+          $auditScript = Join-Path $env:SCRATCH_DRIVE "audit-prefs.py"
+          [System.IO.File]::WriteAllText($auditScript, $cleanAuditPy + "`n", (New-Object System.Text.UTF8Encoding($false)))
+          python $auditScript
 
       - name: Stage full SUTEMI branding, policies & self-contained mozconfig
         shell: pwsh
@@ -522,6 +623,120 @@ jobs:
           Write-Host "=== Generated mozconfig ==="
           Get-Content $mozconfigPath
 
+      - name: Register SUTEMI ES modules into Firefox build tree & BrowserGlue (fail-fast)
+        shell: pwsh
+        run: |
+          $stagePy = @'
+          import os, pathlib, re, shutil, sys
+
+          engine = pathlib.Path(os.environ["ENGINE_DIR"])
+          modules_root = engine / "browser" / "modules"
+          modules_mozbuild = modules_root / "moz.build"
+          browser_glue = engine / "browser" / "components" / "BrowserGlue.sys.mjs"
+
+          if not modules_mozbuild.exists():
+              print(f"FATAL: missing {modules_mozbuild}", file=sys.stderr)
+              sys.exit(1)
+          if not browser_glue.exists():
+              print(f"FATAL: missing {browser_glue}", file=sys.stderr)
+              sys.exit(1)
+
+          feature_files = [
+              "SutemiBootstrap.sys.mjs",
+              "SutemiEphemeral.sys.mjs",
+              "SutemiPackManager.sys.mjs",
+              "SutemiSearchAi.sys.mjs",
+              "SutemiSleepingTabs.sys.mjs",
+              "SutemiWebPanels.sys.mjs",
+          ]
+          shared_files = [
+              "ephemeral.mjs",
+              "sutemi-pack.mjs",
+              "web-panels.mjs",
+          ]
+
+          dst_features = modules_root / "sutemi" / "features"
+          dst_shared = modules_root / "sutemi" / "shared"
+          dst_features.mkdir(parents=True, exist_ok=True)
+          dst_shared.mkdir(parents=True, exist_ok=True)
+
+          for name in feature_files:
+              src = pathlib.Path("sutemi-features") / name
+              if not src.exists():
+                  print(f"FATAL: missing source module {src}", file=sys.stderr)
+                  sys.exit(1)
+              shutil.copy2(src, dst_features / name)
+
+          for name in shared_files:
+              src = pathlib.Path("browser/shared") / name
+              if not src.exists():
+                  print(f"FATAL: missing shared module {src}", file=sys.stderr)
+                  sys.exit(1)
+              shutil.copy2(src, dst_shared / name)
+
+          (modules_root / "sutemi" / "moz.build").write_text(
+              'DIRS += [\n    "features",\n    "shared",\n]\n',
+              encoding="utf-8",
+              newline="\n",
+          )
+          (dst_features / "moz.build").write_text(
+              'EXTRA_JS_MODULES.sutemi.features += [\n'
+              + "".join(f'    "{n}",\n' for n in feature_files)
+              + "]\n",
+              encoding="utf-8",
+              newline="\n",
+          )
+          (dst_shared / "moz.build").write_text(
+              'EXTRA_JS_MODULES.sutemi.shared += [\n'
+              + "".join(f'    "{n}",\n' for n in shared_files)
+              + "]\n",
+              encoding="utf-8",
+              newline="\n",
+          )
+
+          mb_text = modules_mozbuild.read_text(encoding="utf-8")
+          if '"sutemi"' not in mb_text and "'sutemi'" not in mb_text:
+              mb_text = mb_text.rstrip() + '\n\nDIRS += ["sutemi"]\n'
+              modules_mozbuild.write_text(mb_text, encoding="utf-8", newline="\n")
+              print("Registered DIRS += [\"sutemi\"] in browser/modules/moz.build")
+          else:
+              print("browser/modules/moz.build already references sutemi")
+
+          bg_text = browser_glue.read_text(encoding="utf-8")
+          hook_marker = "resource:///modules/sutemi/features/SutemiBootstrap.sys.mjs"
+          if hook_marker not in bg_text:
+              pat = re.compile(r'((?:BG_)?_onFirstWindowLoaded\s*\([^)]*\)\s*\{)')
+              m = pat.search(bg_text)
+              if not m:
+                  candidates = re.findall(r'^\s*(?:async\s+)?[A-Za-z0-9_]*WindowLoaded[A-Za-z0-9_]*\s*\(', bg_text, re.M)
+                  print("FATAL: could not find _onFirstWindowLoaded anchor in BrowserGlue.sys.mjs", file=sys.stderr)
+                  print("Found WindowLoaded candidates:", candidates[:20], file=sys.stderr)
+                  sys.exit(1)
+              injection = (
+                  "\n    try {\n"
+                  '      ChromeUtils.importESModule(\n'
+                  '        "resource:///modules/sutemi/features/SutemiBootstrap.sys.mjs"\n'
+                  "      ).SutemiBootstrap.init();\n"
+                  "    } catch (sutemiErr) {\n"
+                  '      console.error("SUTEMI Bootstrap init failed:", sutemiErr);\n'
+                  "    }\n"
+              )
+              bg_text = bg_text[:m.end()] + injection + bg_text[m.end():]
+              browser_glue.write_text(bg_text, encoding="utf-8", newline="\n")
+              print(f"Injected SutemiBootstrap.init() hook into BrowserGlue.sys.mjs at {m.group(1)}")
+          else:
+              print("BrowserGlue.sys.mjs already contains SutemiBootstrap hook")
+
+          print("Verified real build-tree registration for all 6 feature + 3 shared modules.")
+          '@
+          $cleanStagePy = ($stagePy -split "`r?`n" | ForEach-Object { $_.TrimEnd() }) -join "`n"
+          $stageScript = Join-Path $env:SCRATCH_DRIVE "stage-sutemi-modules.py"
+          [System.IO.File]::WriteAllText($stageScript, $cleanStagePy + "`n", (New-Object System.Text.UTF8Encoding($false)))
+          python $stageScript
+          if ($LASTEXITCODE -ne 0) {
+            throw "stage-sutemi-modules.py failed with exit code $LASTEXITCODE"
+          }
+
       - name: Bootstrap & build SUTEMI via MozillaBuild mach
         shell: pwsh
         run: |
@@ -580,6 +795,8 @@ jobs:
           echo "MOZ_OBJDIR=$MOZ_OBJDIR"
           cd "$SUTEMI_ENGINE"
           ./mach --no-interactive bootstrap --application-choice=browser
+          echo "=== Verifying RLBox WASM toolchain (wasi-sysroot / wasm-ld) ==="
+          command -v wasm-ld || ls -d "$MOZBUILD_STATE_PATH"/sysroot-wasm32-wasi* 2>/dev/null || echo "NOTE: If RLBox configure asks for wasi-sysroot, pass --with-wasi-sysroot=<path> (do NOT disable RLBox!)"
           python3 "$SUTEMI_PREFLIGHT"
           ./mach build
           '@
@@ -605,7 +822,7 @@ jobs:
       - name: Save sccache (non-fatal)
         if: success() && !inputs.skip_sccache_save
         continue-on-error: true
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@1bcd26cc9e9b818f05140fef396b24d7732b1359 # v4.1.0
         with:
           path: ${{ env.SCCACHE_DIR }}
           key: sutemi-win-sccache-${{ hashFiles('surfer.json', 'configs/**/*.mozconfig') }}-${{ github.run_id }}
@@ -629,16 +846,17 @@ jobs:
           New-Item -ItemType Directory -Force -Path $distDir, $prefDir | Out-Null
           Copy-Item -Path "configs\policies\policies.json" -Destination (Join-Path $distDir "policies.json") -Force
 
-          # Official Firefox AutoConfig:
+          # Official Firefox AutoConfig (HARDENED):
           # - `defaultPref()` keeps every preference user-overridable across restarts (never pref()/lockPref()).
           # - Line 1 of `sutemi.cfg` MUST be a `//` comment (Firefox AutoConfig skips line 1).
-          # - `general.config.sandbox_enabled = false` is REQUIRED so `sutemi-bootstrap.js` can access
-          #   Services / ChromeUtils / nsIResProtocolHandler to load SutemiSearchAi.sys.mjs and
-          #   SutemiSleepingTabs.sys.mjs. Security boundary equals write access to `<install_dir>\sutemi.exe`.
+          # - `general.config.sandbox_enabled` stays `true` (default!) so writable `%LOCALAPPDATA%`
+          #   cannot execute arbitrary unsandboxed JS on startup.
+          # - Privileged modules (`sutemi-features/*` + shared deps) are built directly into
+          #   `browser/modules/sutemi/` (omni.ja) and started from `BrowserGlue.sys.mjs` `_onFirstWindowLoaded`.
           $autoConfigJs = @(
             'pref("general.config.filename", "sutemi.cfg");',
             'pref("general.config.obscure_value", 0);',
-            'pref("general.config.sandbox_enabled", false);'
+            'pref("general.config.sandbox_enabled", true);'
           ) -join "`n"
           Set-Content -Path (Join-Path $prefDir "autoconfig.js") -Value $autoConfigJs -Encoding ascii
 
@@ -647,17 +865,34 @@ jobs:
           if ($cfgDefaults -match '(?m)^\s*(pref|lockPref)\(') {
             throw "sutemi.cfg validation failed: found pref() or lockPref() instead of defaultPref()"
           }
-          $bootstrapJs = Get-Content "configs\autoconfig\sutemi-bootstrap.js" -Raw
-          $cfgFull = "// SUTEMI AutoConfig (line 1 MUST be a comment; defaults use defaultPref())`n" + $cfgDefaults + "`n`n// --- Privileged module bootstrap (resource://sutemi/) ---`n" + $bootstrapJs
+          $cfgFull = "// SUTEMI AutoConfig (line 1 MUST be a comment; sandbox ON; defaults use defaultPref())`n" + $cfgDefaults
           Set-Content -Path (Join-Path $binDir "sutemi.cfg") -Value $cfgFull -Encoding utf8
 
-          # Bundle offline Sutemi UI assets & privileged ES modules (zero external CDNs)
-          New-Item -ItemType Directory -Force -Path "$binDir\sutemi-ui\chrome", "$binDir\sutemi-ui\shared", "$binDir\sutemi-ui\features", "$binDir\sutemi-ui\modules", "$binDir\sutemi-ui\newtab", "$binDir\sutemi-ui\settings", "$binDir\sutemi-ui\updates", "$binDir\sutemi-ui\configs\updates" | Out-Null
+          # Fail-fast verification that SutemiBootstrap.sys.mjs & shared deps are actually built into dist\bin or browser\omni.ja
+          $unpackedBoot = Join-Path $binDir "browser\modules\sutemi\features\SutemiBootstrap.sys.mjs"
+          $unpackedShared = Join-Path $binDir "browser\modules\sutemi\shared\ephemeral.mjs"
+          $omniJa = Join-Path $binDir "browser\omni.ja"
+          if ((Test-Path $unpackedBoot) -and (Test-Path $unpackedShared)) {
+            Write-Host "Verified unpacked modules in dist\bin\browser\modules\sutemi\ (omni.ja staging ready)."
+          } elseif (Test-Path $omniJa) {
+            $omniList = & 7z l $omniJa | Out-String
+            if ($omniList -notmatch 'modules[\\/]+sutemi[\\/]+features[\\/]+SutemiBootstrap\.sys\.mjs' -or
+                $omniList -notmatch 'modules[\\/]+sutemi[\\/]+shared[\\/]+ephemeral\.mjs') {
+              throw "FATAL: SutemiBootstrap.sys.mjs or shared/ephemeral.mjs missing inside browser\omni.ja!"
+            }
+            Write-Host "Verified SutemiBootstrap.sys.mjs and shared modules packaged inside browser\omni.ja."
+          } else {
+            throw "FATAL: Neither dist\bin\browser\modules\sutemi\ nor browser\omni.ja contains SutemiBootstrap.sys.mjs!"
+          }
+
+          # Bundle offline Sutemi UI assets (zero external CDNs)
+          New-Item -ItemType Directory -Force -Path "$binDir\sutemi-ui\chrome", "$binDir\sutemi-ui\shared", "$binDir\sutemi-ui\features", "$binDir\sutemi-ui\modules", "$binDir\sutemi-ui\newtab", "$binDir\sutemi-ui\gallery", "$binDir\sutemi-ui\settings", "$binDir\sutemi-ui\updates", "$binDir\sutemi-ui\configs\updates" | Out-Null
           Copy-Item -Path "browser\chrome\*" -Destination "$binDir\sutemi-ui\chrome" -Recurse -Force
           Copy-Item -Path "browser\shared\*" -Destination "$binDir\sutemi-ui\shared" -Recurse -Force
           Copy-Item -Path "sutemi-features\*" -Destination "$binDir\sutemi-ui\features" -Recurse -Force
           Copy-Item -Path "browser\modules\*" -Destination "$binDir\sutemi-ui\modules" -Recurse -Force
           Copy-Item -Path "browser\newtab\*" -Destination "$binDir\sutemi-ui\newtab" -Recurse -Force
+          Copy-Item -Path "browser\gallery\*" -Destination "$binDir\sutemi-ui\gallery" -Recurse -Force
           Copy-Item -Path "browser\settings\*" -Destination "$binDir\sutemi-ui\settings" -Recurse -Force
           Copy-Item -Path "browser\updates\*" -Destination "$binDir\sutemi-ui\updates" -Recurse -Force
           Copy-Item -Path "configs\updates\*" -Destination "$binDir\sutemi-ui\configs\updates" -Recurse -Force
@@ -701,15 +936,27 @@ jobs:
           Get-ChildItem "out"
 
       - name: Upload Windows build artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@6559775f0a7b458b0933453883a45a31a986cff3 # v4.3.3
         with:
           name: sutemi-win64-mvp
           path: out/
           retention-days: 14
 
+  publish-release:
+    needs: build-windows
+    if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download Windows build artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90db75c81e90 # v4.3.0
+        with:
+          name: sutemi-win64-mvp
+          path: out/
+
       - name: Publish Draft GitHub Release on tag
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@de2c0eb89ae2a093876385947365aca7b0e5f844 # v2
         with:
           draft: true
           files: |

@@ -73,6 +73,7 @@ export const MEMORY_PROFILES = [
       'dom.ipc.processPrelaunch.fission.number': 0,
       'dom.ipc.processCount': 4,
       'dom.ipc.processCount.webIsolated': 2,
+      'fission.autostart': true,
       'browser.tabs.unloadOnLowMemory': true,
       'browser.tabs.min_inactive_duration_before_unload': 900000,
       'browser.low_commit_space_threshold_mb': 1536, // Windows 11 (~13.9 GB RAM)
@@ -121,6 +122,7 @@ export const MEMORY_PROFILES = [
       'dom.ipc.processPrelaunch.fission.number': 0,
       'dom.ipc.processCount': 2,
       'dom.ipc.processCount.webIsolated': 1,
+      'fission.autostart': true,
       'browser.tabs.unloadOnLowMemory': true,
       'browser.tabs.min_inactive_duration_before_unload': 300000,
       'browser.low_commit_space_threshold_mb': 3072, // Windows 11 (~13.9 GB RAM)
@@ -164,7 +166,7 @@ export const MEMORY_PROFILES = [
     description: 'Жёсткие лимиты процессов и кэшей, выгрузка через 2 мин. Старые вкладки будут чаще перезагружаться.',
     idleMinutes: 2,
     unloadOnLowMemory: true,
-    warning: 'Меньше процессов — ниже изоляция между сайтами при падении вкладки и более частая перезагрузка старых вкладок.',
+    warning: 'ВНИМАНИЕ: webIsolated = 1 снижает защиту от Spectre и межсайтовых эксплойтов рендерера при падении или взломе вкладки. Для максимальной изоляции выберите профиль «Максимум защиты».',
     prefs: {
       'dom.ipc.processPrelaunch.enabled': false,
       'dom.ipc.processPrelaunch.fission.number': 0,
@@ -207,7 +209,82 @@ export const MEMORY_PROFILES = [
       'network.http.speculative-parallel-limit': 0,
     },
   },
+  {
+    id: 'hardened',
+    label: 'Максимум защиты (Hardened)',
+    description: 'Усиленная Fission-изоляция (webIsolated = 4), строгие сетевые лимиты и совместимость с режимом «Щит».',
+    idleMinutes: 10,
+    unloadOnLowMemory: true,
+    prefs: {
+      'dom.ipc.processPrelaunch.enabled': false,
+      'dom.ipc.processPrelaunch.fission.number': 0,
+      'dom.ipc.processCount': 6,
+      'dom.ipc.processCount.webIsolated': 4,
+      'fission.autostart': true,
+      'browser.tabs.unloadOnLowMemory': true,
+      'browser.tabs.min_inactive_duration_before_unload': 600000,
+      'browser.low_commit_space_threshold_mb': 1536,
+      'browser.low_commit_space_threshold_percent': 8,
+      'browser.sessionstore.restore_on_demand': true,
+      'browser.sessionstore.restore_pinned_tabs_on_demand': true,
+      'browser.sessionstore.restore_hidden_tabs': false,
+      'browser.sessionstore.max_tabs_undo': 5,
+      'browser.sessionstore.max_windows_undo': 1,
+      'browser.sessionstore.interval': 60000,
+      'browser.sessionhistory.max_total_viewers': 0,
+      'browser.sessionhistory.max_entries': 15,
+      'browser.cache.memory.enable': true,
+      'browser.cache.memory.capacity': 32768,
+      'browser.cache.memory.max_entry_size': 2048,
+      'browser.cache.disk.enable': false,
+      'image.mem.discardable': true,
+      'image.mem.surfacecache.max_size_kb': 131072,
+      'image.mem.surfacecache.min_expiration_ms': 30000,
+      'media.memory_cache_max_size': 16384,
+      'media.memory_caches_combined_limit_kb': 65536,
+      'gfx.canvas.accelerated.cache-size': 128,
+      'gfx.content.skia-font-cache-size': 16,
+      'media.hardware-video-decoding.enabled': true,
+      'widget.windows.window_occlusion_tracking.enabled': true,
+      'browser.pagethumbnails.capturing_disabled': true,
+      'browser.urlbar.speculativeConnect.enabled': false,
+      'browser.places.speculativeConnect.enabled': false,
+      'network.dns.disablePrefetch': true,
+      'network.dns.disablePrefetchFromHTTPS': true,
+      'network.prefetch-next': false,
+      'network.predictor.enabled': false,
+      'network.predictor.enable-prefetch': false,
+      'network.http.speculative-parallel-limit': 0,
+    },
+  },
 ];
+
+/**
+ * Toggleable "Shield" (No JIT / No WASM / No WebGL / No MathML) mode.
+ * Dramatically shrinks 0-day exploit surface on unfamiliar sites at the cost of JS/WebGL speed.
+ */
+export const SHIELD_MODE_PREFS = {
+  'javascript.options.ion': false,
+  'javascript.options.baselinejit': false,
+  'javascript.options.wasm': false,
+  'javascript.options.wasm_baselinejit': false,
+  'webgl.disabled': true,
+  'dom.webaudio.enabled': false,
+  'mathml.disabled': true,
+};
+
+/**
+ * Optional "Traceless on disk" mode (`sutemi.privacy.tracelessMode`).
+ */
+export const TRACELESS_MODE_PREFS = {
+  'browser.cache.disk.enable': false,
+  'browser.sessionstore.privacy_level': 2,
+  'browser.formfill.enable': false,
+  'browser.pagethumbnails.capturing_disabled': true,
+  'browser.taskbar.lists.enabled': false,
+  'browser.taskbar.lists.frequent.enabled': false,
+  'browser.crashReports.unsubmittedCheck.enabled': false,
+};
 
 const GOOGLE_PARTNER_AND_TRACKING_PARAMS = new Set([
   'client',
@@ -429,6 +506,10 @@ export function validateLocalAiEndpoint(rawUrl, { allowRemoteHttps = false } = {
     return { ok: false, error: 'Поддерживаются только протоколы http:// и https://.', url: null, isLocal: false };
   }
 
+  if (parsed.username || parsed.password) {
+    return { ok: false, error: 'Учётные данные user:pass@ в адресе локального ИИ запрещены.', url: null, isLocal: false };
+  }
+
   const host = parsed.hostname.toLowerCase();
   const isLoopback = host === '127.0.0.1' || host === 'localhost' || host === '::1' || host === '[::1]';
 
@@ -439,7 +520,7 @@ export function validateLocalAiEndpoint(rawUrl, { allowRemoteHttps = false } = {
   if (!allowRemoteHttps) {
     return {
       ok: false,
-      error: 'По умолчанию разрешены только локальные адреса (127.0.0.1 / localhost). Для удалённого сервера включите подтверждение HTTPS.',
+      error: 'По умолчанию разрешены только локальные адреса (127.0.0.1 / localhost / [::1]). Для удалённого сервера включите подтверждение HTTPS.',
       url: null,
       isLocal: false,
     };
@@ -455,6 +536,18 @@ export function validateLocalAiEndpoint(rawUrl, { allowRemoteHttps = false } = {
   }
 
   return { ok: true, error: null, url: parsed.toString().replace(/\/$/, ''), isLocal: false };
+}
+
+/**
+ * Returns strict fetch options for Local AI requests: forbids HTTP redirects to prevent SSRF hops.
+ */
+export function safeLocalAiFetchOptions(extra = {}) {
+  return {
+    ...extra,
+    redirect: 'error',
+    credentials: 'omit',
+    referrerPolicy: 'no-referrer',
+  };
 }
 
 /**

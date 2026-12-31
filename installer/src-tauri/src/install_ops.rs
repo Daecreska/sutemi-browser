@@ -4,11 +4,22 @@
 
 use sha2::{Digest, Sha256};
 use std::fs::{self, File};
-use std::io::{self, Read};
+use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Component, Path, PathBuf};
 
 /// Minimum free space required for extraction + staging (in bytes, ~650 MiB).
 pub const REQUIRED_DISK_BYTES: u64 = 650 * 1024 * 1024;
+/// Maximum allowed real uncompressed size for a single file inside the installer archive (320 MiB).
+pub const MAX_SINGLE_FILE_BYTES: u64 = 320 * 1024 * 1024;
+/// Maximum allowed real uncompressed total size for the entire installer archive (2 GiB).
+pub const MAX_TOTAL_EXTRACT_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+/// Returns true if a POSIX mode stored inside a ZIP entry represents a symbolic link (`S_IFLNK`).
+pub fn is_symlink_mode(unix_mode: Option<u32>) -> bool {
+    match unix_mode {
+        Some(mode) => (mode & 0o170000) == 0o120000,
+        None => false,
+    }
+}
 
 /// Computes the default per-user install folder: `%LOCALAPPDATA%\Programs\Sutemi`.
 pub fn default_install_dir(local_app_data: Option<&str>) -> Result<PathBuf, String> {
@@ -66,9 +77,11 @@ pub fn staging_dir_for(target: &Path, pid: u32) -> Result<PathBuf, String> {
     Ok(parent.join(format!("{name}.staging-{pid}")))
 }
 
-/// Computes SHA-256 hex digest of a payload file.
-pub fn sha256_file(path: &Path) -> Result<String, String> {
-    let mut file = File::open(path).map_err(|e| format!("Не удалось открыть файл: {e}"))?;
+/// Computes SHA-256 hex digest directly from an already-open file descriptor and rewinds to 0.
+/// Eliminates TOCTOU race conditions between hash verification and archive extraction.
+pub fn sha256_and_rewind(file: &mut File) -> Result<String, String> {
+    file.seek(SeekFrom::Start(0))
+        .map_err(|e| format!("Ошибка перемотки файла перед SHA-256: {e}"))?;
     let mut hasher = Sha256::new();
     let mut buf = [0u8; 65536];
     loop {
@@ -80,7 +93,16 @@ pub fn sha256_file(path: &Path) -> Result<String, String> {
         }
         hasher.update(&buf[..n]);
     }
+    file.seek(SeekFrom::Start(0))
+        .map_err(|e| format!("Ошибка перемотки файла после SHA-256: {e}"))?;
     Ok(hex::encode(hasher.finalize()))
+}
+
+/// Computes SHA-256 hex digest of a payload file.
+#[allow(dead_code)]
+pub fn sha256_file(path: &Path) -> Result<String, String> {
+    let mut file = File::open(path).map_err(|e| format!("Не удалось открыть файл: {e}"))?;
+    sha256_and_rewind(&mut file)
 }
 
 /// Atomically swaps `staging` into `target` on the same filesystem volume.
@@ -189,6 +211,24 @@ mod tests {
 
         assert!(uninstall_dirs(&target, &profile, true).is_ok());
         assert!(!profile.exists());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn rejects_symlink_unix_modes_and_rewinds_after_sha256() {
+        assert!(is_symlink_mode(Some(0o120777)));
+        assert!(!is_symlink_mode(Some(0o100644)));
+        assert!(!is_symlink_mode(None));
+
+        let root = temp_root("sha256-rewind");
+        let fpath = root.join("payload.bin");
+        let _ = fs::write(&fpath, b"sutemi-test-data");
+        let mut file = File::open(&fpath).expect("open payload");
+        let digest = sha256_and_rewind(&mut file).expect("hash");
+        assert_eq!(digest.len(), 64);
+        let mut after = Vec::new();
+        assert!(file.read_to_end(&mut after).is_ok());
+        assert_eq!(after, b"sutemi-test-data");
         let _ = fs::remove_dir_all(&root);
     }
 }

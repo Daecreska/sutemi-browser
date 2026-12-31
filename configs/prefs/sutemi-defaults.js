@@ -164,6 +164,23 @@ pref("sutemi.webPanels.suspendMinutes", 3);
 pref("privacy.globalprivacycontrol.enabled", true);
 pref("dom.security.https_only_mode", true);
 pref("dom.security.https_only_mode_ever_enabled", true);
+pref("dom.security.https_only_mode_pbm", true);
+pref("security.tls.version.min", 3); // TLS 1.2 & 1.3 only
+pref("security.ssl.require_safe_negotiation", true);
+pref("security.ssl.treat_unsafe_negotiation_as_broken", true);
+pref("security.pki.crlite_mode", 2); // Enforced CRLite offline revocation checks
+pref("security.remote_settings.crlite_filters.enabled", true);
+pref("security.pki.certificate_transparency.mode", 2); // Enforced Certificate Transparency
+pref("security.pki.mitm_canary_issuer.enabled", true);
+pref("security.cert_pinning.enforcement_level", 2);
+pref("security.mixed_content.block_active_content", true);
+pref("security.mixed_content.block_display_content", true);
+pref("network.IDN_show_punycode", true); // Prevent homograph phishing (аррlе.com)
+pref("fission.autostart", true); // Site Isolation always ON by default
+pref("pdfjs.enableScripting", false); // Block JS execution inside built-in PDF viewer
+pref("xpinstall.signatures.required", true); // Never allow unsigned extensions
+pref("network.protocol-handler.warn-external-default", true);
+pref("dom.events.asyncClipboard.readText", false); // Block silent clipboard reads
 pref("browser.contentblocking.category", "strict");
 pref("network.cookie.cookieBehavior", 5); // Total Cookie Protection (dFPI)
 pref("privacy.bounceTrackingProtection.mode", 1);
@@ -176,14 +193,15 @@ pref("privacy.trackingprotection.socialtracking.enabled", true);
 pref("privacy.trackingprotection.cryptomining.enabled", true);
 pref("privacy.trackingprotection.fingerprinting.enabled", true);
 
-// WebRTC IP leak protection (keeps calls working while hiding local host IP)
+// WebRTC IP leak protection (keeps Discord/calls working while hiding local host LAN IP)
 pref("media.peerconnection.ice.default_address_only", true);
+pref("media.peerconnection.ice.no_host", true);
 pref("media.peerconnection.ice.proxy_only_if_behind_proxy", true);
 
 // Push notifications disabled by default (Firefox uses Mozilla Autopush, not Google FCM)
 pref("dom.push.enabled", false);
 
-// Native Multi-Account Containers (required for isolated AI container)
+// Native Multi-Account Containers (required for isolated AI & Ephemeral rooms)
 pref("privacy.userContext.enabled", true);
 pref("privacy.userContext.ui.enabled", true);
 
@@ -194,10 +212,19 @@ pref("permissions.default.desktop-notification", 2);
 pref("permissions.default.camera", 2);
 pref("permissions.default.microphone", 2);
 
-// Downloads safety (local control, no silent auto-launch)
+// Downloads & local privacy hygiene
+// Note: Windows Zone.Identifier (Mark-of-the-Web) is controlled by Windows Attachment Manager policy.
 pref("browser.download.useDownloadDir", false);
 pref("browser.download.always_ask_before_handling_new_types", true);
 pref("browser.download.manager.addToRecentDocs", false);
+pref("browser.taskbar.lists.enabled", false); // Disable Windows Jump Lists URL leakage
+pref("browser.taskbar.lists.frequent.enabled", false);
+pref("browser.crashReports.unsubmittedCheck.enabled", false);
+pref("signon.management.page.os-auth.enabled", true); // Require Windows Hello/PIN for passwords
+
+// Toggleable hardening modes (OFF by default for daily compatibility)
+pref("sutemi.security.shieldMode", false); // Disables JIT, WASM, WebGL, MathML
+pref("sutemi.privacy.tracelessMode", false); // RAM-only cache, no formfill, session privacy_level=2
 
 // History retention baseline
 pref("places.history.expiration.max_pages", 30000);

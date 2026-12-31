@@ -116,15 +116,20 @@ test('resolveContentColorSchemeOverride and AI privacy contract are accurate and
   assert.ok(local.summary.includes('127.0.0.1'));
 });
 
-test('MEMORY_PROFILES contain 3 distinct tiers with verified Firefox 162.0.2 prefs and no removed prefs', () => {
-  assert.equal(MEMORY_PROFILES.length, 3);
+test('MEMORY_PROFILES contain 4 distinct tiers with verified Firefox 162.0.2 prefs and no removed prefs', () => {
+  assert.equal(MEMORY_PROFILES.length, 4);
   const bal = getMemoryProfile('balanced');
   const saver = getMemoryProfile('memory-saver');
   const ultra = getMemoryProfile('ultra-light');
+  const hardened = getMemoryProfile('hardened');
 
   assert.equal(bal.prefs['dom.ipc.processPrelaunch.enabled'], false);
   assert.equal(saver.prefs['dom.ipc.processPrelaunch.enabled'], false);
   assert.equal(ultra.prefs['dom.ipc.processPrelaunch.enabled'], false);
+  assert.equal(hardened.prefs['dom.ipc.processPrelaunch.enabled'], false);
+  assert.equal(hardened.prefs['fission.autostart'], true);
+  assert.equal(hardened.prefs['dom.ipc.processCount.webIsolated'], 4);
+  assert.equal(hardened.prefs['browser.cache.disk.enable'], false);
 
   assert.equal(bal.prefs['browser.low_commit_space_threshold_mb'], 1536);
   assert.equal(saver.prefs['browser.low_commit_space_threshold_mb'], 3072);

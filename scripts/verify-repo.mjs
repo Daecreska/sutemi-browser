@@ -187,6 +187,30 @@ const requiredPrefs = [
   ['sutemi.ephemeral.clearOnTabClose', 'true'],
   ['sutemi.gameMode.enabled', 'false'],
   ['sutemi.webPanels.suspendMinutes', '3'],
+  ['dom.security.https_only_mode_pbm', 'true'],
+  ['security.tls.version.min', '3'],
+  ['security.ssl.require_safe_negotiation', 'true'],
+  ['security.ssl.treat_unsafe_negotiation_as_broken', 'true'],
+  ['security.pki.crlite_mode', '2'],
+  ['security.remote_settings.crlite_filters.enabled', 'true'],
+  ['security.pki.certificate_transparency.mode', '2'],
+  ['security.pki.mitm_canary_issuer.enabled', 'true'],
+  ['security.cert_pinning.enforcement_level', '2'],
+  ['security.mixed_content.block_active_content', 'true'],
+  ['security.mixed_content.block_display_content', 'true'],
+  ['network.IDN_show_punycode', 'true'],
+  ['fission.autostart', 'true'],
+  ['pdfjs.enableScripting', 'false'],
+  ['xpinstall.signatures.required', 'true'],
+  ['network.protocol-handler.warn-external-default', 'true'],
+  ['dom.events.asyncClipboard.readText', 'false'],
+  ['media.peerconnection.ice.no_host', 'true'],
+  ['browser.taskbar.lists.enabled', 'false'],
+  ['browser.taskbar.lists.frequent.enabled', 'false'],
+  ['browser.crashReports.unsubmittedCheck.enabled', 'false'],
+  ['signon.management.page.os-auth.enabled', 'true'],
+  ['sutemi.security.shieldMode', 'false'],
+  ['sutemi.privacy.tracelessMode', 'false'],
 ];
 
 for (const { path: relPath, fn } of prefFiles) {
@@ -310,11 +334,23 @@ if (fs.existsSync(buildWinPath)) {
   if (!wf.includes('defaultPref(') || !wf.includes('autoconfig.js')) {
     errors.push('.github/workflows/build-windows.yml: must package sutemi-defaults.js via AutoConfig defaultPref()');
   }
-  if (!wf.includes('general.config.sandbox_enabled", false')) {
-    errors.push('.github/workflows/build-windows.yml: must set general.config.sandbox_enabled = false so sutemi-bootstrap.js can load .sys.mjs modules');
+  if (wf.includes('general.config.sandbox_enabled", false')) {
+    errors.push('.github/workflows/build-windows.yml: general.config.sandbox_enabled must NOT be false (P0 hardening)');
   }
-  if (!wf.includes('sutemi-bootstrap.js')) {
-    errors.push('.github/workflows/build-windows.yml: must append configs\\autoconfig\\sutemi-bootstrap.js into sutemi.cfg');
+  if (!wf.includes('general.config.sandbox_enabled", true')) {
+    errors.push('.github/workflows/build-windows.yml: must explicitly keep general.config.sandbox_enabled = true');
+  }
+  if (!wf.includes('BrowserGlue.sys.mjs') || !wf.includes('EXTRA_JS_MODULES.sutemi.features')) {
+    errors.push('.github/workflows/build-windows.yml: must register sutemi modules in browser/modules/sutemi moz.build and hook BrowserGlue.sys.mjs');
+  }
+  if (!wf.includes('audit-prefs.py') || !wf.includes('GITHUB_STEP_SUMMARY')) {
+    errors.push('.github/workflows/build-windows.yml: must audit all prefs against extracted Firefox source tree and report to GITHUB_STEP_SUMMARY');
+  }
+  if (!wf.includes('omni.ja')) {
+    errors.push('.github/workflows/build-windows.yml: must verify SutemiBootstrap.sys.mjs in dist\\bin or omni.ja');
+  }
+  if (!wf.includes('browser\\gallery\\*')) {
+    errors.push('.github/workflows/build-windows.yml: must stage browser\\gallery\\* into sutemi-ui\\gallery');
   }
   if (!wf.includes('"// SUTEMI AutoConfig')) {
     errors.push('.github/workflows/build-windows.yml: sutemi.cfg line 1 must start with a // comment');
@@ -327,12 +363,23 @@ if (fs.existsSync(buildWinPath)) {
   }
 }
 
+const buildInstPath = path.resolve('.github/workflows/build-installer.yml');
+if (fs.existsSync(buildInstPath)) {
+  const iwf = fs.readFileSync(buildInstPath, 'utf8');
+  if (!iwf.includes('dumpbin') || !iwf.includes('WebView2Loader')) {
+    errors.push('.github/workflows/build-installer.yml: must verify sutemi-setup.exe DLL imports via dumpbin /dependents for WebView2Loader.dll');
+  }
+  if (!iwf.includes('Cargo.lock')) {
+    errors.push('.github/workflows/build-installer.yml: must export Cargo.lock in installer artifact for reproducible cargo-audit');
+  }
+}
+
 // Validate Architecture V2 unified bootstrap wiring
 const autoBootstrapPath = path.resolve('configs/autoconfig/sutemi-bootstrap.js');
 if (fs.existsSync(autoBootstrapPath)) {
   const txt = fs.readFileSync(autoBootstrapPath, 'utf8');
-  if (!txt.includes('resource://sutemi/features/SutemiBootstrap.sys.mjs')) {
-    errors.push('configs/autoconfig/sutemi-bootstrap.js: must import resource://sutemi/features/SutemiBootstrap.sys.mjs');
+  if (!txt.includes('resource:///modules/sutemi/features/SutemiBootstrap.sys.mjs')) {
+    errors.push('configs/autoconfig/sutemi-bootstrap.js: must reference resource:///modules/sutemi/features/SutemiBootstrap.sys.mjs');
   }
 }
 const unifiedBootstrapPath = path.resolve('sutemi-features/SutemiBootstrap.sys.mjs');
@@ -465,6 +512,11 @@ const requiredFiles = [
   'patches/specs/google-clean-search-and-ai-mode.md',
   'patches/specs/sleeping-tabs-timer.md',
   'scripts/measure-ram.ps1',
+  'browser/gallery/index.html',
+  'browser/shared/security-hardening.test.mjs',
+  'scripts/security-check.mjs',
+  'SECURITY.md',
+  'docs/SECURITY.md',
   'docs/ARCHITECTURE_V2.md',
   'docs/SIGNING_AND_RELEASES.md',
   'docs/SUTEMI_PACK_SPEC.md',
@@ -474,6 +526,7 @@ const requiredFiles = [
   'docs/MEMORY_AND_GOOGLE_AUDIT.md',
   'docs/HANDOFF.md',
   '.github/workflows/ci-verify.yml',
+  '.github/workflows/ci-privacy-audit.yml',
   '.github/workflows/build-windows.yml',
   '.github/workflows/build-installer.yml',
 ];

@@ -1,0 +1,56 @@
+name: CI Privacy & Hardening Audit
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "configs/**"
+      - "browser/**"
+      - "sutemi-features/**"
+      - "scripts/**"
+      - "installer/**"
+      - ".github/workflows/**"
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  privacy-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c71c1a5b7ba8b # v4.2.0
+        with:
+          node-version: "22"
+
+      - name: Verify repository privacy & pref invariants
+        run: node scripts/verify-repo.mjs
+
+      - name: Run automated security hardening gate
+        run: node scripts/security-check.mjs
+
+      - name: Run security & privacy unit tests
+        run: |
+          node --test browser/shared/security-hardening.test.mjs
+          node --test browser/shared/search-ai.test.mjs
+          node --test browser/shared/ephemeral.test.mjs
+          node --test browser/shared/sutemi-pack.test.mjs
+          node --test browser/updates/model.test.mjs
+
+      - name: Check external CDN / telemetry / MOZ_LOG bans
+        run: |
+          if grep -rnIE 'fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com' browser/ installer/ sutemi-features/ configs/; then
+            echo "::error::External runtime CDN reference detected!"
+            exit 1
+          fi
+          if grep -rnIE '^\s*[^#/\*]*\bMOZ_LOG\s*=' configs/ .github/workflows/; then
+            echo "::error::Active MOZ_LOG setting detected!"
+            exit 1
+          fi
+          echo "Privacy audit passed: zero external CDNs and zero active MOZ_LOG."

@@ -317,7 +317,7 @@ function renderArtEditor() {
   const fileInput = document.createElement('input');
   fileInput.type = 'file';
   fileInput.className = 'st-file-input';
-  fileInput.accept = 'image/png,image/jpeg,image/webp,image/svg+xml';
+  fileInput.accept = 'image/avif,image/webp,image/png,image/jpeg';
   fileInput.setAttribute('aria-label', 'Загрузить локальный арт');
   fileInput.addEventListener('change', async () => {
     const file = fileInput.files?.[0];
@@ -884,6 +884,13 @@ function renderPrivacySection() {
       checked: state.safeBrowsingEnabled,
       onChange: (v) => { state.safeBrowsingEnabled = v; persist(); },
     }),
+  );
+  leak.card.appendChild(
+    el(
+      'p',
+      'st-warn',
+      'Совместимость TLS (security.cert_pinning.enforcement_level = 2): строгий pinning сертификатов может конфликтовать с антивирусами и фильтрами, выполняющими перехват SSL (Kaspersky, Avast, AdGuard). При ошибках SEC_ERROR_UNKNOWN_ISSUER или MOZILLA_PKIX_ERROR_KEY_PINNING_FAILURE отключите HTTPS-сканирование в антивирусе или переведите параметр в 1 через about:config.',
+    ),
   );
   frag.appendChild(leak.card);
 

@@ -51,19 +51,20 @@ const TRAIL_POOL_SIZE = 14;
  * encodes to WebP (preserving alpha for transparent PNG/WebP cutouts),
  * and extracts a muted accent color ONCE via a 32x32 canvas (0% background CPU).
  */
-function processImageToWebP(file, { extractMeta = true } = {}) {
+async function processImageToWebP(file, { extractMeta = true } = {}) {
+  const headerBuf = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+  const isPng = headerBuf[0] === 0x89 && headerBuf[1] === 0x50 && headerBuf[2] === 0x4e && headerBuf[3] === 0x47;
+  const isJpeg = headerBuf[0] === 0xff && headerBuf[1] === 0xd8 && headerBuf[2] === 0xff;
+  const isWebp =
+    headerBuf[0] === 0x52 && headerBuf[1] === 0x49 && headerBuf[2] === 0x46 && headerBuf[3] === 0x46 &&
+    headerBuf[8] === 0x57 && headerBuf[9] === 0x45 && headerBuf[10] === 0x42 && headerBuf[11] === 0x50;
+  const isAvif =
+    headerBuf[4] === 0x66 && headerBuf[5] === 0x74 && headerBuf[6] === 0x79 && headerBuf[7] === 0x70 &&
+    ['avif', 'avis', 'mif1', 'msf1'].includes(String.fromCharCode(headerBuf[8], headerBuf[9], headerBuf[10], headerBuf[11]).toLowerCase());
+  if (!isPng && !isJpeg && !isWebp && !isAvif) {
+    throw new Error('Запрещённый или повреждённый формат файла (допускаются только PNG, JPEG, WebP, AVIF по сигнатуре).');
+  }
   return new Promise((resolve, reject) => {
-    if (file.type === 'image/svg+xml') {
-      const reader = new FileReader();
-      reader.onload = () => {
-        const res = typeof reader.result === 'string' ? reader.result : '';
-        if (res.startsWith('data:image/')) resolve({ dataUrl: res, hasAlpha: true, accentHex: null });
-        else reject(new Error('Не удалось прочитать SVG-файл.'));
-      };
-      reader.onerror = () => reject(new Error('Ошибка чтения SVG-файла.'));
-      reader.readAsDataURL(file);
-      return;
-    }
     const objUrl = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {
@@ -1091,8 +1092,8 @@ if (optPackFolder) {
 optMascotFile.addEventListener('change', async () => {
   const file = optMascotFile.files?.[0];
   if (!file) return;
-  if (file.type !== 'image/svg+xml' && !isAllowedPackImage(file.name, file.type)) {
-    settingsError.textContent = 'Разрешены только AVIF, WebP, PNG, JPG или SVG (GIF/MP4 запрещены).';
+  if (!isAllowedPackImage(file.name, file.type)) {
+    settingsError.textContent = 'Разрешены только растровые AVIF, WebP, PNG или JPG (SVG, GIF и MP4 запрещены).';
     settingsError.hidden = false;
     optMascotFile.value = '';
     return;

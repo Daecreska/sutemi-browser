@@ -45,7 +45,7 @@ test('filterContentPresets matches title, description, or category', () => {
 test('buildUserJsOverrides defaults to memory-saver, dark theme, Russian Google, safe FPP, and zero dead prefs', () => {
   assert.equal(DEFAULT_SETTINGS.memoryMode, 'memory-saver');
   assert.equal(DEFAULT_SETTINGS.rfpEnabled, false);
-  assert.deepEqual(MEMORY_MODES.map((m) => m.id), ['balanced', 'memory-saver', 'ultra-light']);
+  assert.deepEqual(MEMORY_MODES.map((m) => m.id), ['balanced', 'memory-saver', 'ultra-light', 'hardened']);
 
   const out = buildUserJsOverrides({
     ...DEFAULT_SETTINGS,

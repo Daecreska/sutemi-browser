@@ -3,6 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none';"
+    />
     <title>Установка SUTEMI</title>
     <link rel="stylesheet" href="./styles.css" />
   </head>
@@ -13,7 +17,7 @@
         <div class="in-art-fade" aria-hidden="true"></div>
         <label class="in-art-upload" title="Выбрать свой локальный арт">
           Свой арт
-          <input id="in-art-file" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" class="sr-only" />
+          <input id="in-art-file" type="file" accept=".avif,.webp,.png,.jpg,.jpeg,image/avif,image/webp,image/png,image/jpeg" class="sr-only" />
         </label>
       </aside>
 

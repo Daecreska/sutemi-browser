@@ -3,12 +3,13 @@
 mod install_ops;
 
 use install_ops::{
-    atomic_swap_dir, cleanup_staging, default_install_dir, default_profile_dir, sha256_file,
-    staging_dir_for, uninstall_dirs, validate_install_dir, REQUIRED_DISK_BYTES,
+    atomic_swap_dir, cleanup_staging, default_install_dir, default_profile_dir, is_symlink_mode,
+    sha256_and_rewind, staging_dir_for, uninstall_dirs, validate_install_dir,
+    MAX_SINGLE_FILE_BYTES, MAX_TOTAL_EXTRACT_BYTES, REQUIRED_DISK_BYTES,
 };
 use serde::{Deserialize, Serialize};
 use std::fs::{self, File};
-use std::io;
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -111,24 +112,53 @@ fn locate_payload_zip(app: &AppHandle) -> Result<PathBuf, String> {
         })
 }
 
+#[cfg(windows)]
+fn has_reparse_point_ancestor(path: &Path) -> bool {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Storage::FileSystem::{
+        GetFileAttributesW, FILE_ATTRIBUTE_REPARSE_POINT, INVALID_FILE_ATTRIBUTES,
+    };
+    let mut cur = Some(path);
+    while let Some(candidate) = cur {
+        if candidate.exists() {
+            let mut wide: Vec<u16> = candidate.as_os_str().encode_wide().collect();
+            wide.push(0);
+            let attrs = unsafe { GetFileAttributesW(wide.as_ptr()) };
+            if attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_REPARSE_POINT) != 0 {
+                return true;
+            }
+        }
+        cur = candidate.parent();
+    }
+    false
+}
+
+#[cfg(not(windows))]
+fn has_reparse_point_ancestor(_path: &Path) -> bool {
+    false
+}
+
 fn extract_zip_safe(
-    zip_path: &Path,
+    file: File,
     staging: &Path,
     cancel: &AtomicBool,
     app: &AppHandle,
 ) -> Result<(), String> {
-    let file = File::open(zip_path).map_err(|e| format!("Не удалось открыть пакет установки: {e}"))?;
     let mut archive =
         ZipArchive::new(file).map_err(|e| format!("Повреждённый ZIP-архив установки: {e}"))?;
     let total = archive.len().max(1);
+    let mut total_extracted: u64 = 0;
 
     for i in 0..archive.len() {
         if cancel.load(Ordering::SeqCst) {
             return Err("__CANCELLED__".into());
         }
-        let mut entry = archive
+        let entry = archive
             .by_index(i)
             .map_err(|e| format!("Ошибка чтения элемента архива: {e}"))?;
+        if is_symlink_mode(entry.unix_mode()) {
+            return Err("Архив содержит символическую ссылку — распаковка остановлена.".into());
+        }
         let Some(rel_path) = entry.enclosed_name().map(|p| p.to_path_buf()) else {
             return Err("Обнаружен небезопасный путь внутри архива (zip-slip).".into());
         };
@@ -143,8 +173,17 @@ fn extract_zip_safe(
             }
             let mut out_file = File::create(&out_path)
                 .map_err(|e| format!("Не удалось записать файл: {e}"))?;
-            io::copy(&mut entry, &mut out_file)
+            // Anti-Zip-Bomb: NEVER trust entry.size() header; bound actual decompressed bytes.
+            let mut limited = entry.take(MAX_SINGLE_FILE_BYTES + 1);
+            let written = io::copy(&mut limited, &mut out_file)
                 .map_err(|e| format!("Ошибка распаковки файла: {e}"))?;
+            if written > MAX_SINGLE_FILE_BYTES {
+                return Err("Превышен безопасный лимит размера одного файла (защита от zip-bomb).".into());
+            }
+            total_extracted = total_extracted.saturating_add(written);
+            if total_extracted > MAX_TOTAL_EXTRACT_BYTES {
+                return Err("Превышен безопасный лимит суммарного объёма архива (защита от zip-bomb).".into());
+            }
         }
 
         if i % 8 == 0 || i + 1 == total {
@@ -268,14 +307,31 @@ fn start_install(
             }
         }
 
+        if has_reparse_point_ancestor(&target) {
+            return emit_progress(
+                &app,
+                0,
+                "Небезопасный путь",
+                false,
+                Some("Целевая папка содержит символическую ссылку или junction (reparse point).".into()),
+                false,
+            );
+        }
+
         let payload = match locate_payload_zip(&app) {
             Ok(p) => p,
             Err(e) => return emit_progress(&app, 0, "Пакет не найден", false, Some(e), false),
         };
 
+        // Open archive ONCE to eliminate TOCTOU race between SHA-256 verification and extraction.
+        let mut payload_file = match File::open(&payload) {
+            Ok(f) => f,
+            Err(e) => return emit_progress(&app, 0, "Ошибка открытия", false, Some(format!("Не удалось открыть пакет: {e}")), false),
+        };
+
         if let Some(expected) = options.expected_sha256.as_deref().filter(|s| !s.trim().is_empty()) {
             emit_progress(&app, 10, "Проверка контрольной суммы SHA-256…", false, None, false);
-            match sha256_file(&payload) {
+            match sha256_and_rewind(&mut payload_file) {
                 Ok(actual) if actual.eq_ignore_ascii_case(expected.trim()) => {}
                 Ok(actual) => {
                     return emit_progress(
@@ -301,7 +357,7 @@ fn start_install(
             return emit_progress(&app, 0, "Ошибка", false, Some(format!("Нет доступа к папке: {e}")), false);
         }
 
-        if let Err(e) = extract_zip_safe(&payload, &staging, &cancel, &app) {
+        if let Err(e) = extract_zip_safe(payload_file, &staging, &cancel, &app) {
             cleanup_staging(&staging);
             if e == "__CANCELLED__" {
                 return emit_progress(&app, 0, "Установка отменена", false, None, true);
@@ -386,6 +442,17 @@ fn uninstall_sutemi(install_dir: String, remove_profile: bool) -> Result<(), Str
 }
 
 fn main() {
+    #[cfg(windows)]
+    {
+        // Mitigate DLL hijacking from current working directory / Downloads folder.
+        // Note: verify WebView2Loader compatibility on Windows 10/11 CI run.
+        use windows_sys::Win32::System::LibraryLoader::{
+            SetDefaultDllDirectories, LOAD_LIBRARY_SEARCH_SYSTEM32,
+        };
+        unsafe {
+            let _ = SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32);
+        }
+    }
     let state = InstallerState {
         cancel_flag: Arc::new(AtomicBool::new(false)),
     };
