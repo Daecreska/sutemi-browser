@@ -25,7 +25,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Rust (stable MSVC)
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
@@ -34,11 +34,11 @@ jobs:
           targets: x86_64-pc-windows-msvc
 
       - name: Cache Cargo dependencies
-        uses: Swatinem/rust-cache@f0deed1e0edfc6a9be95417288c0e1099b1eeec3 # v2.7.7
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: installer/src-tauri
 
-      - name: Ensure installer icon asset exists for Tauri context
+      - name: Ensure valid 32x32 RGBA icon.ico exists for Tauri context
         shell: pwsh
         run: |
           $iconDir = "installer\src-tauri\icons"
@@ -48,19 +48,37 @@ jobs:
             Add-Type -AssemblyName System.Drawing
             $bmp = New-Object System.Drawing.Bitmap 32, 32
             $g = [System.Drawing.Graphics]::FromImage($bmp)
-            $g.Clear([System.Drawing.Color]::FromArgb(11, 13, 17))
-            $pen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(236, 239, 245), 2.5)
+            $g.Clear([System.Drawing.Color]::FromArgb(255, 11, 13, 17))
+            $pen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(255, 236, 239, 245), 2.5)
             $g.DrawRectangle($pen, 4, 4, 24, 24)
             $g.DrawLine($pen, 9, 11, 23, 11)
             $g.DrawLine($pen, 11, 17, 21, 17)
             $g.DrawLine($pen, 9, 22, 23, 22)
+            $pen.Dispose()
             $g.Dispose()
-            $icon = [System.Drawing.Icon]::FromHandle($bmp.GetHicon())
-            $fs = [System.IO.File]::Create($icoPath)
-            $icon.Save($fs)
-            $fs.Close()
+            $ms = New-Object System.IO.MemoryStream
+            $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
             $bmp.Dispose()
-            Write-Host "Generated temporary icon at $icoPath"
+            $png = $ms.ToArray()
+            $ms.Dispose()
+            # Standard 22-byte ICO header wrapping a valid 32x32 32-bit RGBA PNG
+            $fs = [System.IO.File]::Create($icoPath)
+            $bw = New-Object System.IO.BinaryWriter($fs)
+            $bw.Write([uint16]0)       # reserved
+            $bw.Write([uint16]1)       # image type: icon
+            $bw.Write([uint16]1)       # image count
+            $bw.Write([byte]32)        # width
+            $bw.Write([byte]32)        # height
+            $bw.Write([byte]0)         # color palette
+            $bw.Write([byte]0)         # reserved
+            $bw.Write([uint16]1)       # color planes
+            $bw.Write([uint16]32)      # bits per pixel
+            $bw.Write([uint32]$png.Length) # PNG byte length
+            $bw.Write([uint32]22)      # byte offset
+            $bw.Write($png)
+            $bw.Close()
+            $fs.Close()
+            Write-Host "Generated valid PNG-in-ICO icon at $icoPath ($($png.Length + 22) bytes)"
           }
 
       - name: Audit Rust dependencies (non-fatal report until Cargo.lock committed)
@@ -81,19 +99,22 @@ jobs:
 
       - name: Optional — download & verify payload archive SHA-256
         if: inputs.payload_url != ''
+        env:
+          PAYLOAD_URL: ${{ inputs.payload_url }}
+          PAYLOAD_SHA256: ${{ inputs.payload_sha256 }}
         shell: pwsh
         run: |
-          if ([string]::IsNullOrWhiteSpace("${{ inputs.payload_sha256 }}")) {
+          if ([string]::IsNullOrWhiteSpace($env:PAYLOAD_SHA256)) {
             throw "payload_sha256 is required when payload_url is provided."
           }
-          if (-not "${{ inputs.payload_url }}".StartsWith("https://")) {
+          if (-not $env:PAYLOAD_URL.StartsWith("https://")) {
             throw "payload_url must strictly use https://"
           }
           New-Item -ItemType Directory -Force -Path "installer\src-tauri\payload" | Out-Null
           $dest = "installer\src-tauri\payload\sutemi-win64-portable.zip"
-          Invoke-WebRequest -Uri "${{ inputs.payload_url }}" -OutFile $dest
+          Invoke-WebRequest -Uri $env:PAYLOAD_URL -OutFile $dest
           $actual = (Get-FileHash -Path $dest -Algorithm SHA256).Hash.ToLower()
-          $expected = "${{ inputs.payload_sha256 }}".Trim().ToLower()
+          $expected = $env:PAYLOAD_SHA256.Trim().ToLower()
           if ($actual -ne $expected) {
             Remove-Item $dest -Force
             throw "SHA-256 mismatch! expected=$expected actual=$actual"
@@ -106,11 +127,12 @@ jobs:
         run: |
           cargo build --release --manifest-path installer/src-tauri/Cargo.toml
           New-Item -ItemType Directory -Force -Path "out-installer" | Out-Null
-          $exe = Get-ChildItem -Path "installer\src-tauri\target\release" -Filter "*.exe" | Select-Object -First 1
-          if (-not $exe) {
-            throw "Installer executable not found in target/release."
+          $exePath = "installer\src-tauri\target\release\sutemi-installer.exe"
+          if (-not (Test-Path $exePath)) {
+            Get-ChildItem -Path "installer\src-tauri\target\release" -Filter "*.exe" | Select-Object Name | Format-Table
+            throw "Expected installer executable not found at $exePath."
           }
-          Copy-Item -Path $exe.FullName -Destination "out-installer\sutemi-setup.exe" -Force
+          Copy-Item -Path $exePath -Destination "out-installer\sutemi-setup.exe" -Force
           $hash = (Get-FileHash -Path "out-installer\sutemi-setup.exe" -Algorithm SHA256).Hash.ToLower()
           "$hash  sutemi-setup.exe" | Out-File -FilePath "out-installer\SHA256SUMS-installer.txt" -Encoding ascii
 
@@ -139,7 +161,13 @@ jobs:
           $depsOutput = & $dumpbin /dependents "out-installer\sutemi-setup.exe" | Out-String
           Write-Host $depsOutput
           if ($env:GITHUB_STEP_SUMMARY) {
-            "## Installer DLL Dependents (`sutemi-setup.exe`)`n``````text`n$depsOutput`n``````" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+            $summary = @(
+              '## Installer DLL Dependents (`sutemi-setup.exe`)',
+              '```text',
+              $depsOutput.TrimEnd(),
+              '```'
+            ) -join "`n"
+            $summary | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           }
           if ($depsOutput -match '(?im)^\s*WebView2Loader\.dll\s*$') {
             throw "sutemi-setup.exe has an external WebView2Loader.dll import! Incompatible with SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32) unless statically linked or loaded safely from System32/app dir."
@@ -148,7 +176,7 @@ jobs:
           Get-ChildItem "out-installer"
 
       - name: Upload installer artifact
-        uses: actions/upload-artifact@6559775f0a7b458b0933453883a45a31a986cff3 # v4.3.3
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sutemi-win64-installer
           path: out-installer/
@@ -162,13 +190,13 @@ jobs:
       contents: write
     steps:
       - name: Download installer artifact
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90db75c81e90 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: sutemi-win64-installer
           path: out-installer/
 
       - name: Attach installer to Draft GitHub Release on tag
-        uses: softprops/action-gh-release@de2c0eb89ae2a093876385947365aca7b0e5f844 # v2
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           draft: true
           files: |
