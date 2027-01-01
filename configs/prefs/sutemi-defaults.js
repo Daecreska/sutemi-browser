@@ -3,11 +3,18 @@
  * Default memory profile: "memory-saver" (Экономия ОЗУ) tuned for ~13.9 GB usable RAM
  * and 2.0 GB shared AMD Radeon Graphics VRAM on Windows 11 x64.
  *
- * Explicitly omitted dead / removed / non-existent preferences:
+ * Explicitly omitted dead / removed / non-existent preferences (verified vs Firefox 162.0.2):
  *   - privacy.donottrackheader.enabled (removed in Firefox 135; replaced by GPC)
  *   - browser.tabs.remote.warmup.enabled (removed in modern mozilla-central)
  *   - javascript.options.mem.high_water_mark (legacy; causes GC jank on heavy web apps)
  *   - browser.newtab.url (ignored by modern Firefox; handled via browser/newtab/ patch)
+ *   - browser.ml.smartAssist.enabled (removed; replaced by browser.ai.control.smartWindow)
+ *   - browser.newtabpage.activity-stream.{discoverystream.enabled,feeds.snippets,feeds.telemetry,section.highlights.includePocket}
+ *   - browser.ping-centre.telemetry, browser.privatebrowsing.vpnpromourl, browser.urlbar.pocket.featureGate
+ *   - content.notify.interval, dom.events.asyncClipboard.readText, extensions.pocket.enabled
+ *   - layout.css.color-mix.enabled (always-on in Gecko), network.connectivity-check.enabled (renamed to network.connectivity-service.enabled)
+ *   - network.predictor.enabled, network.predictor.enable-prefetch
+ *   - privacy.partition.network_state.ocsp_cache, toolkit.coverage.{endpoint.base,opt-out}, toolkit.telemetry.coverage.opt-out
  *
  * Packaged via AutoConfig defaultPref() in build-windows.yml so every setting stays
  * user-overridable and never resets choices on restart.
@@ -18,7 +25,6 @@
 // ---------------------------------------------------------------------------
 pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
 pref("svg.context-properties.content.enabled", true);
-pref("layout.css.color-mix.enabled", true);
 
 // Synchronize chrome & website prefers-color-scheme with SUTEMI dark themes:
 // 0 = prefer dark, 1 = prefer light, 2 = follow system, 3 = follow browser toolbar
@@ -70,12 +76,8 @@ pref("toolkit.telemetry.shutdownPingSender.enabled", false);
 pref("toolkit.telemetry.updatePing.enabled", false);
 pref("toolkit.telemetry.bhrPing.enabled", false);
 pref("toolkit.telemetry.firstShutdownPing.enabled", false);
-pref("toolkit.telemetry.coverage.opt-out", true);
-pref("toolkit.coverage.opt-out", true);
-pref("toolkit.coverage.endpoint.base", "");
-pref("browser.newtabpage.activity-stream.feeds.telemetry", false);
 pref("browser.newtabpage.activity-stream.telemetry", false);
-pref("browser.ping-centre.telemetry", false);
+pref("network.connectivity-service.enabled", false);
 pref("app.shield.optoutstudies.enabled", false);
 pref("app.normandy.enabled", false);
 pref("app.normandy.api_url", "");
@@ -84,19 +86,15 @@ pref("browser.tabs.crashReporting.sendReport", false);
 pref("browser.crashReports.unsubmittedCheck.autoSubmit2", false);
 
 // ---------------------------------------------------------------------------
-// 5. Disable Pocket, sponsored tiles, tips, and unused Activity Stream feeds
+// 5. Disable sponsored tiles, tips, and unused Activity Stream feeds
 // ---------------------------------------------------------------------------
-pref("extensions.pocket.enabled", false);
 pref("browser.newtabpage.activity-stream.feeds.section.topstories", false);
 pref("browser.newtabpage.activity-stream.feeds.section.highlights", false);
 pref("browser.newtabpage.activity-stream.feeds.system.topsites", false);
 pref("browser.newtabpage.activity-stream.feeds.system.topstories", false);
 pref("browser.newtabpage.activity-stream.feeds.topsites", false);
-pref("browser.newtabpage.activity-stream.feeds.snippets", false);
 pref("browser.newtabpage.activity-stream.showSponsored", false);
 pref("browser.newtabpage.activity-stream.showSponsoredTopSites", false);
-pref("browser.newtabpage.activity-stream.section.highlights.includePocket", false);
-pref("browser.newtabpage.activity-stream.discoverystream.enabled", false);
 pref("browser.newtabpage.activity-stream.default.sites", "");
 pref("browser.discovery.enabled", false);
 pref("browser.urlbar.suggest.quicksuggest.nonsponsored", false);
@@ -104,7 +102,6 @@ pref("browser.urlbar.suggest.quicksuggest.sponsored", false);
 pref("browser.urlbar.trending.featureGate", false);
 pref("browser.urlbar.addons.featureGate", false);
 pref("browser.urlbar.mdn.featureGate", false);
-pref("browser.urlbar.pocket.featureGate", false);
 pref("browser.urlbar.weather.featureGate", false);
 
 // ---------------------------------------------------------------------------
@@ -133,7 +130,6 @@ pref("browser.ml.linkPreview.enabled", false);
 pref("browser.tabs.groups.smart.enabled", false);
 pref("browser.tabs.groups.smart.userEnabled", false);
 pref("browser.ml.pageAssist.enabled", false);
-pref("browser.ml.smartAssist.enabled", false);
 pref("browser.urlbar.quicksuggest.mlEnabled", false);
 pref("pdfjs.enableAltText", false);
 
@@ -180,7 +176,6 @@ pref("fission.autostart", true); // Site Isolation always ON by default
 pref("pdfjs.enableScripting", false); // Block JS execution inside built-in PDF viewer
 pref("xpinstall.signatures.required", true); // Never allow unsigned extensions
 pref("network.protocol-handler.warn-external-default", true);
-pref("dom.events.asyncClipboard.readText", false); // Block silent clipboard reads
 pref("browser.contentblocking.category", "strict");
 pref("network.cookie.cookieBehavior", 5); // Total Cookie Protection (dFPI)
 pref("privacy.bounceTrackingProtection.mode", 1);
@@ -287,6 +282,4 @@ pref("browser.places.speculativeConnect.enabled", false);
 pref("network.dns.disablePrefetch", true);
 pref("network.dns.disablePrefetchFromHTTPS", true);
 pref("network.prefetch-next", false);
-pref("network.predictor.enabled", false);
-pref("network.predictor.enable-prefetch", false);
 pref("network.http.speculative-parallel-limit", 0);

@@ -20,6 +20,8 @@ env:
   SCCACHE_DIRECT: "true"
   SCCACHE_CACHE_SIZE: "4G"
   SCCACHE_ERROR_LOG: "${{ github.workspace }}/.sccache.log"
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: "utf-8"
 
 jobs:
   build-windows:
@@ -251,7 +253,12 @@ jobs:
         shell: pwsh
         run: |
           $auditPy = @'
-          import os, pathlib, re
+          import os, pathlib, re, sys
+
+          if hasattr(sys.stdout, "reconfigure"):
+              sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+          if hasattr(sys.stderr, "reconfigure"):
+              sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
           engine = pathlib.Path(os.environ["ENGINE_DIR"])
           pref_sources = [
@@ -263,9 +270,14 @@ jobs:
               engine / "browser" / "app" / "profile",
               engine / "toolkit",
               engine / "browser" / "components",
+              engine / "browser" / "extensions",
+              engine / "dom",
+              engine / "netwerk",
+              engine / "layout",
+              engine / "security",
           ]
           watched = {
-              "dom.events.asyncClipboard.readText",
+              "network.connectivity-service.enabled",
               "browser.taskbar.lists.enabled",
               "pdfjs.enableScripting",
               "security.cert_pinning.enforcement_level",
@@ -294,6 +306,8 @@ jobs:
                   continue
               for p in base.rglob("*"):
                   if not p.is_file():
+                      continue
+                  if any(part in {"test", "tests", "testing"} for part in p.parts):
                       continue
                   name_low = p.name.lower()
                   if not any(name_low.endswith(ext) for ext in allowed_exts):
@@ -328,7 +342,7 @@ jobs:
 
           if missing:
               summary_lines.append("")
-              summary_lines.append("### Не найдены в `modules/libpref/init/`, `browser/app/profile/`, `toolkit/`, `browser/components/`")
+              summary_lines.append("### Не найдены в дереве исходников Firefox")
               for name in missing:
                   summary_lines.append(f"- `{name}`")
                   print(f"::warning title=Missing Firefox pref::{name} not found in Firefox source tree")
@@ -383,7 +397,12 @@ jobs:
           # sanitize both configure.sh and sutemi-mozconfig against all declared
           # project_flag / implied-only flags in the downloaded Firefox source tree.
           $patchPy = @'
-          import os, pathlib, re
+          import os, pathlib, re, sys
+
+          if hasattr(sys.stdout, "reconfigure"):
+              sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+          if hasattr(sys.stderr, "reconfigure"):
+              sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
           engine = pathlib.Path(os.environ["ENGINE_DIR"])
           browser_cfg = engine / "browser" / "moz.configure"
@@ -516,6 +535,11 @@ jobs:
           $preflightPy = @'
           import os, pathlib, re, subprocess, sys
 
+          if hasattr(sys.stdout, "reconfigure"):
+              sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+          if hasattr(sys.stderr, "reconfigure"):
+              sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
           engine = pathlib.Path(os.environ["SUTEMI_ENGINE"])
           mozconfig = pathlib.Path(os.environ["MOZCONFIG"])
           sutemi_sh = engine / "browser" / "branding" / "sutemi" / "configure.sh"
@@ -629,6 +653,11 @@ jobs:
           $stagePy = @'
           import os, pathlib, re, shutil, sys
 
+          if hasattr(sys.stdout, "reconfigure"):
+              sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+          if hasattr(sys.stderr, "reconfigure"):
+              sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
           engine = pathlib.Path(os.environ["ENGINE_DIR"])
           modules_root = engine / "browser" / "modules"
           modules_mozbuild = modules_root / "moz.build"
@@ -705,7 +734,9 @@ jobs:
           bg_text = browser_glue.read_text(encoding="utf-8")
           hook_marker = "resource:///modules/sutemi/features/SutemiBootstrap.sys.mjs"
           if hook_marker not in bg_text:
-              pat = re.compile(r'((?:BG_)?_onFirstWindowLoaded\s*\([^)]*\)\s*\{)')
+              pat = re.compile(
+                  r'((?:BG_)?_onFirstWindowLoaded(?:\s*:\s*function\s+[A-Za-z0-9_$]+)?\s*\([^)]*\)\s*\{)'
+              )
               m = pat.search(bg_text)
               if not m:
                   candidates = re.findall(r'^\s*(?:async\s+)?[A-Za-z0-9_]*WindowLoaded[A-Za-z0-9_]*\s*\(', bg_text, re.M)

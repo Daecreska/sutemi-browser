@@ -2,17 +2,22 @@
 // Default memory profile: "memory-saver" (Экономия ОЗУ) tuned for ~13.9 GB usable RAM
 // and 2.0 GB shared AMD Radeon Graphics VRAM on Windows 11 x64.
 //
-// Explicitly omitted dead / removed / non-existent preferences:
+// Explicitly omitted dead / removed / non-existent preferences (verified vs Firefox 162.0.2):
 //   - privacy.donottrackheader.enabled (removed in Firefox 135; GPC is used instead)
 //   - browser.tabs.remote.warmup.enabled (removed in modern mozilla-central)
 //   - javascript.options.mem.high_water_mark (legacy; causes GC jank on heavy web apps)
+//   - content.notify.interval, dom.events.asyncClipboard.readText, extensions.pocket.enabled
+//   - browser.ml.smartAssist.enabled, browser.privatebrowsing.vpnpromourl, browser.urlbar.pocket.featureGate
+//   - browser.newtabpage.activity-stream.{discoverystream.enabled,feeds.snippets,feeds.telemetry,section.highlights.includePocket}
+//   - browser.ping-centre.telemetry, layout.css.color-mix.enabled, network.connectivity-check.enabled
+//   - network.predictor.enabled, network.predictor.enable-prefetch
+//   - privacy.partition.network_state.ocsp_cache, toolkit.coverage.{endpoint.base,opt-out}, toolkit.telemetry.coverage.opt-out
 //
 // Drop into a Firefox/SUTEMI profile via scripts/setup-dev-profile.ps1 (or .sh).
 
 /****************************************************************************
  * SECTION: MEMORY SAVER PROFILE & AMD RADEON iGPU (2 GB SHARED VRAM)       *
  ****************************************************************************/
-user_pref("content.notify.interval", 100000);
 user_pref("dom.ipc.processPrelaunch.enabled", false);
 user_pref("dom.ipc.processPrelaunch.fission.number", 0);
 user_pref("dom.ipc.processCount", 2);
@@ -66,8 +71,6 @@ user_pref("browser.places.speculativeConnect.enabled", false);
 user_pref("network.dns.disablePrefetch", true);
 user_pref("network.dns.disablePrefetchFromHTTPS", true);
 user_pref("network.prefetch-next", false);
-user_pref("network.predictor.enabled", false);
-user_pref("network.predictor.enable-prefetch", false);
 user_pref("network.http.speculative-parallel-limit", 0);
 
 user_pref("network.http.max-connections", 1800);
@@ -83,7 +86,6 @@ user_pref("network.ssl_tokens_cache_capacity", 10240);
 user_pref("browser.contentblocking.category", "strict");
 user_pref("network.cookie.cookieBehavior", 5);
 user_pref("privacy.bounceTrackingProtection.mode", 1);
-user_pref("privacy.partition.network_state.ocsp_cache", true);
 user_pref("privacy.query_stripping.enabled", true);
 user_pref("privacy.query_stripping.enabled.pbmode", true);
 user_pref("privacy.globalprivacycontrol.enabled", true);
@@ -125,7 +127,6 @@ user_pref("fission.autostart", true);
 user_pref("pdfjs.enableScripting", false);
 user_pref("xpinstall.signatures.required", true);
 user_pref("network.protocol-handler.warn-external-default", true);
-user_pref("dom.events.asyncClipboard.readText", false);
 user_pref("browser.xul.error_pages.expert_bad_cert", true);
 user_pref("security.tls.enable_0rtt_data", false);
 user_pref("security.OCSP.require", false);
@@ -197,7 +198,6 @@ user_pref("browser.ml.linkPreview.enabled", false);
 user_pref("browser.tabs.groups.smart.enabled", false);
 user_pref("browser.tabs.groups.smart.userEnabled", false);
 user_pref("browser.ml.pageAssist.enabled", false);
-user_pref("browser.ml.smartAssist.enabled", false);
 user_pref("browser.urlbar.quicksuggest.mlEnabled", false);
 user_pref("pdfjs.enableAltText", false);
 
@@ -238,9 +238,6 @@ user_pref("toolkit.telemetry.shutdownPingSender.enabled", false);
 user_pref("toolkit.telemetry.updatePing.enabled", false);
 user_pref("toolkit.telemetry.bhrPing.enabled", false);
 user_pref("toolkit.telemetry.firstShutdownPing.enabled", false);
-user_pref("toolkit.telemetry.coverage.opt-out", true);
-user_pref("toolkit.coverage.opt-out", true);
-user_pref("toolkit.coverage.endpoint.base", "");
 user_pref("app.shield.optoutstudies.enabled", false);
 user_pref("app.normandy.enabled", false);
 user_pref("app.normandy.api_url", "");
@@ -249,31 +246,24 @@ user_pref("browser.tabs.crashReporting.sendReport", false);
 user_pref("browser.crashReports.unsubmittedCheck.autoSubmit2", false);
 user_pref("captivedetect.canonicalURL", "");
 user_pref("network.captive-portal-service.enabled", false);
-user_pref("network.connectivity-check.enabled", false);
-user_pref("browser.ping-centre.telemetry", false);
-user_pref("browser.newtabpage.activity-stream.feeds.telemetry", false);
+user_pref("network.connectivity-service.enabled", false);
 user_pref("browser.newtabpage.activity-stream.telemetry", false);
 user_pref("browser.newtabpage.activity-stream.default.sites", "");
 
-// Pocket, sponsored tiles, Firefox Suggest promos, unused feeds
-user_pref("extensions.pocket.enabled", false);
+// Sponsored tiles, Firefox Suggest promos, unused feeds
 user_pref("browser.newtabpage.activity-stream.feeds.section.topstories", false);
 user_pref("browser.newtabpage.activity-stream.feeds.section.highlights", false);
 user_pref("browser.newtabpage.activity-stream.feeds.system.topsites", false);
 user_pref("browser.newtabpage.activity-stream.feeds.system.topstories", false);
 user_pref("browser.newtabpage.activity-stream.feeds.topsites", false);
-user_pref("browser.newtabpage.activity-stream.feeds.snippets", false);
 user_pref("browser.newtabpage.activity-stream.showSponsored", false);
 user_pref("browser.newtabpage.activity-stream.showSponsoredTopSites", false);
-user_pref("browser.newtabpage.activity-stream.section.highlights.includePocket", false);
-user_pref("browser.newtabpage.activity-stream.discoverystream.enabled", false);
 user_pref("browser.discovery.enabled", false);
 user_pref("browser.urlbar.suggest.quicksuggest.nonsponsored", false);
 user_pref("browser.urlbar.suggest.quicksuggest.sponsored", false);
 user_pref("browser.urlbar.trending.featureGate", false);
 user_pref("browser.urlbar.addons.featureGate", false);
 user_pref("browser.urlbar.mdn.featureGate", false);
-user_pref("browser.urlbar.pocket.featureGate", false);
 user_pref("browser.urlbar.weather.featureGate", false);
 
 /****************************************************************************
@@ -281,13 +271,11 @@ user_pref("browser.urlbar.weather.featureGate", false);
  ****************************************************************************/
 user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
 user_pref("svg.context-properties.content.enabled", true);
-user_pref("layout.css.color-mix.enabled", true);
 user_pref("ui.systemUsesDarkTheme", 1);
 user_pref("layout.css.prefers-color-scheme.content-override", 0);
 user_pref("browser.display.background_color.dark", "#0b0d11");
 user_pref("browser.aboutConfig.showWarning", false);
 user_pref("browser.tabs.firefox-view", false);
-user_pref("browser.privatebrowsing.vpnpromourl", "");
 user_pref("extensions.getAddons.showPane", false);
 user_pref("extensions.htmlaboutaddons.recommendations.enabled", false);
 user_pref("browser.shell.checkDefaultBrowser", false);

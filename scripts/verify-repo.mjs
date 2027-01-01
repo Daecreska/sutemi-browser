@@ -203,7 +203,7 @@ const requiredPrefs = [
   ['pdfjs.enableScripting', 'false'],
   ['xpinstall.signatures.required', 'true'],
   ['network.protocol-handler.warn-external-default', 'true'],
-  ['dom.events.asyncClipboard.readText', 'false'],
+  ['network.connectivity-service.enabled', 'false'],
   ['media.peerconnection.ice.no_host', 'true'],
   ['browser.taskbar.lists.enabled', 'false'],
   ['browser.taskbar.lists.frequent.enabled', 'false'],
@@ -229,6 +229,32 @@ for (const { path: relPath, fn } of prefFiles) {
   }
   if (activeLines.includes('javascript.options.mem.high_water_mark')) {
     errors.push(`${relPath}: legacy javascript.options.mem.high_water_mark must not be set (causes GC jank)`);
+  }
+  const removedIn162 = [
+    'browser.ml.smartAssist.enabled',
+    'browser.newtabpage.activity-stream.discoverystream.enabled',
+    'browser.newtabpage.activity-stream.feeds.snippets',
+    'browser.newtabpage.activity-stream.feeds.telemetry',
+    'browser.newtabpage.activity-stream.section.highlights.includePocket',
+    'browser.ping-centre.telemetry',
+    'browser.privatebrowsing.vpnpromourl',
+    'browser.urlbar.pocket.featureGate',
+    'content.notify.interval',
+    'dom.events.asyncClipboard.readText',
+    'extensions.pocket.enabled',
+    'layout.css.color-mix.enabled',
+    'network.connectivity-check.enabled',
+    'network.predictor.enable-prefetch',
+    'network.predictor.enabled',
+    'privacy.partition.network_state.ocsp_cache',
+    'toolkit.coverage.endpoint.base',
+    'toolkit.coverage.opt-out',
+    'toolkit.telemetry.coverage.opt-out',
+  ];
+  for (const deadPref of removedIn162) {
+    if (activeLines.includes(deadPref)) {
+      errors.push(`${relPath}: removed/non-existent Firefox 162.0.2 pref "${deadPref}" must not be set`);
+    }
   }
   if (activeLines.includes('privacy.resistFingerprinting.pbMode') || activeLines.includes('privacy.fingerprintingProtection.pbMode')) {
     errors.push(`${relPath}: wrong pref casing "pbMode" — Firefox requires lowercase "pbmode"`);

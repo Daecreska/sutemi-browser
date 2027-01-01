@@ -330,7 +330,6 @@ export function buildUserJsOverrides(state, sutemiThemeId = 'dark') {
     `user_pref("permissions.default.geo", ${s.blockGeo ? 2 : 0});`,
     `user_pref("permissions.default.camera", ${s.blockCameraMic ? 2 : 0});`,
     `user_pref("permissions.default.microphone", ${s.blockCameraMic ? 2 : 0});`,
-    `user_pref("dom.events.asyncClipboard.readText", ${formatPrefValue(!s.blockClipboard)});`,
     `user_pref("privacy.sanitize.sanitizeOnShutdown", ${formatPrefValue(Boolean(s.clearOnShutdown))});`,
     `user_pref("browser.safebrowsing.malware.enabled", ${formatPrefValue(Boolean(s.safeBrowsingEnabled))});`,
     `user_pref("browser.safebrowsing.phishing.enabled", ${formatPrefValue(Boolean(s.safeBrowsingEnabled))});`,
@@ -385,7 +384,6 @@ export function buildUserJsOverrides(state, sutemiThemeId = 'dark') {
     `user_pref("browser.ml.linkPreview.enabled", ${formatPrefValue(master && Boolean(feat.linkPreviewKeyPoints))});`,
     `user_pref("browser.tabs.groups.smart.enabled", ${formatPrefValue(master && Boolean(feat.smartTabGroups))});`,
     `user_pref("browser.ml.pageAssist.enabled", ${formatPrefValue(master && Boolean(feat.smartWindow))});`,
-    `user_pref("browser.ml.smartAssist.enabled", ${formatPrefValue(master && Boolean(feat.smartWindow))});`,
     `user_pref("pdfjs.enableAltText", ${formatPrefValue(master && Boolean(feat.pdfjsAltText))});`,
     `user_pref("browser.translations.enable", ${formatPrefValue(master && Boolean(feat.translations))});`,
   );
@@ -439,8 +437,6 @@ export function buildUserJsOverrides(state, sutemiThemeId = 'dark') {
     memPrefs['network.dns.disablePrefetch'] = off;
     memPrefs['network.dns.disablePrefetchFromHTTPS'] = off;
     memPrefs['network.prefetch-next'] = !off;
-    memPrefs['network.predictor.enabled'] = !off;
-    memPrefs['network.predictor.enable-prefetch'] = !off;
     memPrefs['network.http.speculative-parallel-limit'] = off ? 0 : 6;
   }
   if (typeof state?.hwVideoDecode === 'boolean') {

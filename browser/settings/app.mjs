@@ -938,8 +938,8 @@ function renderPrivacySection() {
       onChange: (v) => { state.blockCameraMic = v; persist(); },
     }),
     makeToggleRow({
-      label: 'Ограничить чтение буфера обмена сайтами',
-      pref: 'dom.events.asyncClipboard.readText',
+      label: 'Чтение буфера обмена (встроено в Firefox: запрос «Вставить»)',
+      pref: 'Встроенная защита Firefox 162.0.2 (pref readText удалён)',
       checked: state.blockClipboard,
       onChange: (v) => { state.blockClipboard = v; persist(); },
     }),
